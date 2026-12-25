@@ -1552,5 +1552,42 @@
 "at": [
 "HandR"
 ]
+},
+{
+"n": "levi",
+"f": "spaceships_pack/Imperial.glb",
+"len": 1
+},
+{
+"n": "walker",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Idle",
+"t": 0,
+"pivot": "origin"
+},
+{
+"n": "walker_a",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Run",
+"t": 0.1,
+"pivot": "origin"
+},
+{
+"n": "walker_b",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Run",
+"t": 0.42,
+"pivot": "origin"
+},
+{
+"n": "walker_k",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Shoot",
+"t": 0.12,
+"pivot": "origin"
 }
 ]
