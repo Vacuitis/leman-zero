@@ -160,6 +160,8 @@ const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne
 // Corps professionnels des combattants, avec les signes de chaque faction : crête, masque aux yeux bleus, tatouages de métal, costume.
 // image de marche demandée par l'affichage : '' (debout), 'a' ou 'b' (une jambe en avant, puis l'autre)
 const posed = n => { const p = window.LZM && window.LZM.pose; return p && window.LZA[n + '_' + p] ? n + '_' + p : n; };
+// décalage des armes : elles suivent la main droite d'une image à l'autre (repos, course, frappe)
+const grip = (n, sc, base) => { const A = window.LZA, a0 = A[n].at && A[n].at.HandR, p = A[posed(n)], a1 = p.at && p.at.HandR; return a0 && a1 ? [base[0] + (a1[0] - a0[0]) * sc[0], base[1] + (a1[1] - a0[1]) * sc[1], base[2] + (a1[2] - a0[2]) * sc[2]] : base; };
 function man(fac, tc) {
   if (!window.LZA || window.LZA.off || !window.LZA['m_' + fac]) return manOld(fac, tc);
   const m = new Mesher(), robe = 0x2c3350;
@@ -170,7 +172,7 @@ function man(fac, tc) {
   else if (fac === 'priest') m.raw(posed('m_priest'), n => n === 'Visor' ? [K.cyan, 3] : n === 'Swat' ? 0x5868a8 : n === 'Skin' ? K.light : 0x3a4470, [1.5, .95, 1.5]).cyl(.19, .31, .46, 9, 0x3a4470, 0, .23, 0).cyl(.32, .32, .035, 9, tc, 0, .03, 0, null, 1.6).box(.04, .4, .12, tc, .23, .27, 0, null, 1.5)
     .box(.03, .16, .17, K.light, .045, .875, 0).box(.02, .035, .05, K.cyan, .065, .895, .045, null, 3.2).box(.02, .035, .05, K.cyan, .065, .895, -.045, null, 3.2);
   else m.raw(posed('m_yakuza'), n => n === 'Tie' ? [tc, 2.2] : n === 'Hair' ? 0x0e0c12 : n === 'Suit' ? 0x2c3444 : null, [1.5, .95, 1.5]).box(.03, .035, .19, 0x0e0c12, .09, .885, 0).box(.09, .045, .1, tc, .2, .7, .245, null, 2).box(.09, .045, .1, tc, .18, .6, -.23, null, 2).box(.02, .2, .05, tc, .1, .62, 0, null, 2);
-  m.sh = [.08, .29, .07]; return m;
+  m.sh = grip('m_' + fac, fac === 'tough' ? [1.8, .98, 1.8] : fac === 'crazy' ? [1.5, 1, 1.5] : [1.5, .95, 1.5], [.08, .29, .07]); return m;
 }
 // L'Explorateur : commando unique de chaque faction, plus grand et plus détaillé que la troupe.
 function hero(fac, tc) {
@@ -186,8 +188,8 @@ function hero(fac, tc) {
   else m.raw(posed('x_yakuza'), n => n === 'Suit' ? 0xe6e0d6 : n === 'Tie' ? [tc, 2.4] : n === 'Hair' ? 0x0e0c12 : n === 'White' ? 0x1a1820 : null, S)
     .box(.03, .04, .2, 0x0e0c12, .1, .995, 0).box(.02, .22, .06, tc, .11, .7, 0, null, 2.2).box(.7, .025, .05, K.light, -.16, .72, 0, [.9, 0, .9], 1.9).box(.14, .04, .07, K.dark, -.16, .5, .14, [.9, 0, .9]);
   // équipement d'exploration commun : fusil, sac à antenne, balise et halo au sol
-  return m.box(.52, .06, .06, K.light, .44, .8, .25).box(.16, .11, .08, K.dark, .26, .78, .25).box(.1, .08, .08, tc, .68, .8, .25, null, 2.6).box(.05, .12, .04, K.dark, .34, .72, .25)
-    .box(.13, .26, .26, K.steel, -.17, .72, 0).box(.14, .05, .27, tc, -.17, .76, 0, null, 1.8).cyl(.012, .012, .46, 4, K.light, -.2, 1.05, .09).sph(.045, tc, -.2, 1.3, .09, 3.2)
+  m.sh = grip('x_' + fac, fac === 'tough' ? [1.85, 1.1, 1.85] : S, [0, 0, 0]); m.box(.52, .06, .06, K.light, .44, .8, .25).box(.16, .11, .08, K.dark, .26, .78, .25).box(.1, .08, .08, tc, .68, .8, .25, null, 2.6).box(.05, .12, .04, K.dark, .34, .72, .25); m.sh = null;
+  return m.box(.13, .26, .26, K.steel, -.17, .72, 0).box(.14, .05, .27, tc, -.17, .76, 0, null, 1.8).cyl(.012, .012, .46, 4, K.light, -.2, 1.05, .09).sph(.045, tc, -.2, 1.3, .09, 3.2)
     .cyl(.36, .36, .02, 16, tc, 0, .012, 0, null, 1.8).cyl(.3, .3, .024, 16, K.dark, 0, .012, 0);
 }
 MODEL.explo = (tc, lv, fac) => hero(fac, tc);

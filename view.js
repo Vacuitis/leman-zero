@@ -20,7 +20,7 @@ let renderer, scene, camera, gl, fx, ctx, W = 1, Hh = 1, dpr = 1;
 let world = null, mat, instMat, S = null, me = 0;
 const cam = { x: 30, y: 30, d: 26 };
 const anim = new Map(), MELEE = { chain: 1, bat: 1, kat: 1, ham: 1 };
-const geo = {}, inst = {}, bmesh = new Map(), scr = new Map(), seenB = new Set(), effects = [], texts = [], pings = [];
+const fire = new Map(), corpses = [], geo = {}, inst = {}, bmesh = new Map(), scr = new Map(), seenB = new Set(), effects = [], texts = [], pings = [];
 const dummy = new THREE.Object3D(), v3 = new THREE.Vector3(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let fogTex, fogData, fogCur, miniBase, crystals, crIdx, lastFog = -1, shake = 0;
 
@@ -64,7 +64,7 @@ function load(state, side) {
   S = state; me = side;
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry && !Object.values(geo).includes(o.geometry)) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   for (const k in inst) { scene.remove(inst[k]); inst[k].dispose(); delete inst[k]; }
-  for (const m of bmesh.values()) scene.remove(m.g); bmesh.clear(); scr.clear(); seenB.clear(); effects.length = texts.length = pings.length = 0; lastFog = -1; scorch.count = scorchN = 0; anim.clear();
+  for (const m of bmesh.values()) scene.remove(m.g); bmesh.clear(); scr.clear(); seenB.clear(); corpses.length = 0; fire.clear(); effects.length = texts.length = pings.length = 0; lastFog = -1; scorch.count = scorchN = 0; anim.clear();
   if (window.LZA && !!LZA.off !== (quality < 1)) { LZA.off = quality < 1; for (const k in geo) { geo[k].dispose(); delete geo[k]; } } // graphismes « économes » : formes simples à la prochaine partie
   world = new THREE.Group(); scene.add(world);
   const N = S.N, px = Math.min(16, Math.floor(1536 / N)), R = N * px, cv = document.createElement('canvas'); cv.width = cv.height = R; const c = cv.getContext('2d');
@@ -167,12 +167,15 @@ function frame(al, now, dt, ui) {
     }
     if (!visible(e)) continue;
     let x = e.px + (e.x - e.px) * al, y = e.py + (e.y - e.py) * al, tilt = 0; const air = d.cls === 'a', walk = d.arm === 'inf' && (e.x !== e.px || e.y !== e.py);
-    const h = air ? 1.7 + Math.sin(now * 2 + e.id) * .08 : (d.cls === 'h' && d.arm !== 'inf') || e.t === 'drone' ? .06 + Math.sin(now * 5 + e.id) * .02 : walk ? Math.abs(Math.sin(now * 9 + e.id)) * .04 : 0; const step = walk && window.LZA && !LZA.off ? ['~a', '', '~b', ''][Math.floor(now * 9 / Math.PI * 2 + e.id * 1.3) & 3] : '';
+    const h = air ? 1.7 + Math.sin(now * 2 + e.id) * .08 : (d.cls === 'h' && d.arm !== 'inf') || e.t === 'drone' ? .06 + Math.sin(now * 5 + e.id) * .02 : walk ? Math.abs(Math.sin(now * 9 + e.id)) * .04 : 0; const pro = d.arm === 'inf' && window.LZA && !LZA.off, ft = pro ? fire.get(e.id) : undefined; if (ft !== undefined && now - ft > .24) fire.delete(e.id);
+    const step = !pro ? '' : ft !== undefined && now - ft <= .24 ? '~k' : walk ? ['~a', '', '~b', ''][Math.floor(now * 9 / Math.PI * 2 + e.id * 1.3) & 3] : '';
     const at = anim.get(e.id); if (at !== undefined) { const q = (now - at) / .28; if (q >= 1) anim.delete(e.id); else { const k = Math.sin(q * Math.PI); x += Math.cos(e.a) * k * .28; y += Math.sin(e.a) * k * .28; tilt = -k * .55; } }
     else if (air) tilt = Math.sin(now * 1.5 + e.id) * .06; else if (walk) tilt = Math.sin(now * 9 + e.id) * .05;
     put(e.t + step, fac, x, h, y, e.a, tilt); if (d.arm !== 'inf') halo(x, y, d.r * 4.5, e.t === 'flammeuse' ? K.warn : TEAM[fac], air ? .25 : .45); if (e.t === 'char') put('char_t', fac, x, 0, y, e.ta);
     const p = proj(x, h, y); scr.set(e.id, { x: p[0], y: p[1], s: p[2], e, wx: x, wy: y, h });
   }
+  // les combattants tués tombent à la renverse, restent au sol, puis s'enfoncent
+  for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], q = now - c.t0; if (q > 5) { corpses.splice(i, 1); continue; } const f = Math.min(1, q / .4); put(c.t, c.fac, c.x, .1 * f - Math.max(0, q - 3.4) * .25, c.y, c.a, f * f * 1.45); }
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }
   for (const k in inst) inst[k].instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
   if (quality > 0 && bloomOK !== false) bloomRender(); else renderer.render(scene, camera);
@@ -183,9 +186,9 @@ function frame(al, now, dt, ui) {
 const WCOL = { chain: '#7ffcff', volt: '#7ffcff', bolt: '#6fb6ff', pist: '#fff2c4', flam: '#ff8a2a', bat: '#ffffff', ham: '#ffffff', kat: '#ffffff', kin: '#ffe08a', rail: '#9ff8ff', arc: '#c9a0ff', can: '#ffb066', mis: '#ffd0a0', pla: '#ff9a3d', las: '#ff5544' };
 function event(e, now) {
   const N = S.N, seen = (x, y) => me < 0 || S.vis[me][Z.clamp(y | 0, 0, N - 1) * N + Z.clamp(x | 0, 0, N - 1)];
-  if (e.k === 'shot') { if (!seen(e.x, e.y) && !seen(e.x2, e.y2)) return; if (MELEE[e.w] && e.id) anim.set(e.id, now); const d = Z.hyp(e.x2 - e.x, e.y2 - e.y), h1 = e.a1 || e.t === 'frelon' ? 1.7 : T[e.t].b ? .6 : .45, h2 = e.a2 ? 1.7 : e.b2 ? .5 : .3; effects.push({ k: 'shot', w: e.w, t0: now, dur: e.w === 'pla' ? .5 + d * .1 : e.w === 'mis' ? Math.max(.12, d * .09) : e.w === 'can' ? .14 : e.w === 'kin' || e.w === 'pist' ? .1 : e.w === 'flam' ? .38 : e.w === 'bolt' ? .16 : .22, x: e.x, y: e.y, h: h1, x2: e.x2, y2: e.y2, h2 }); }
+  if (e.k === 'shot') { if (!seen(e.x, e.y) && !seen(e.x2, e.y2)) return; if (MELEE[e.w] && e.id) anim.set(e.id, now); if (e.id) fire.set(e.id, now); const d = Z.hyp(e.x2 - e.x, e.y2 - e.y), h1 = e.a1 || e.t === 'frelon' ? 1.7 : T[e.t].b ? .6 : .45, h2 = e.a2 ? 1.7 : e.b2 ? .5 : .3; effects.push({ k: 'shot', w: e.w, t0: now, dur: e.w === 'pla' ? .5 + d * .1 : e.w === 'mis' ? Math.max(.12, d * .09) : e.w === 'can' ? .14 : e.w === 'kin' || e.w === 'pist' ? .1 : e.w === 'flam' ? .38 : e.w === 'bolt' ? .16 : .22, x: e.x, y: e.y, h: h1, x2: e.x2, y2: e.y2, h2 }); }
   else if (e.k === 'boom') { if (seen(e.x, e.y)) effects.push({ k: 'boom', t0: now, dur: .45, x: e.x, y: e.y, h: e.a ? 1.7 : .2, r: e.r }); }
-  else if (e.k === 'die') { if (seen(e.x, e.y)) { effects.push({ k: 'boom', t0: now, dur: e.b ? .9 : .5, x: e.x, y: e.y, h: .3, r: Math.max(.5, e.z * .7), big: 1 }); if (e.b) shake = Math.max(shake, .25); } if (e.t !== 'frelon') { dummy.position.set(e.x, .025, e.y); dummy.rotation.set(0, 0, 0); const z = Math.max(1.2, e.z * 2.2); dummy.scale.set(z, 1, z); dummy.updateMatrix(); scorch.setMatrixAt(scorchN % 80, dummy.matrix); scorchN++; scorch.count = Math.min(80, scorchN); scorch.instanceMatrix.needsUpdate = true; } }
+  else if (e.k === 'die') { const body = !e.b && T[e.t].arm === 'inf' && window.LZA && !LZA.off && seen(e.x, e.y); if (body) { corpses.push({ t: e.t, fac: S.fac[e.s], x: e.x, y: e.y, a: e.a || 0, t0: now }); if (corpses.length > 70) corpses.shift(); } else if (seen(e.x, e.y)) { effects.push({ k: 'boom', t0: now, dur: e.b ? .9 : .5, x: e.x, y: e.y, h: .3, r: Math.max(.5, e.z * .7), big: 1 }); if (e.b) shake = Math.max(shake, .25); } if (e.t !== 'frelon') { dummy.position.set(e.x, .025, e.y); dummy.rotation.set(0, 0, 0); const z = Math.max(1.2, e.z * 2.2); dummy.scale.set(z, 1, z); dummy.updateMatrix(); scorch.setMatrixAt(scorchN % 80, dummy.matrix); scorchN++; scorch.count = Math.min(80, scorchN); scorch.instanceMatrix.needsUpdate = true; } }
   else if (e.k === 'dig') { if (seen(e.x, e.y)) effects.push({ k: 'spark', t0: now, dur: .4, x: e.x + Math.random() * .4 - .2, y: e.y, h: .4, c: '#ff8be6' }); }
   else if (e.k === 'cash') { if (e.s === me) texts.push({ t0: now, x: e.x, y: e.y, s: '+' + e.v, c: '#ff8be6' }); }
   else if (e.k === 'emp') { effects.push({ k: 'ring', t0: now, dur: .9, x: e.x, y: e.y, r: 4.2, c: '120,220,255' }); }

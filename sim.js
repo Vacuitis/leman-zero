@@ -333,7 +333,7 @@ function hurt(S, e, v, by, side) {
   if (e.hp <= 0) {
     const b = !!T[e.t].b; S.st[e.s].lost++; S.st[by ? by.s : side][b ? 'razed' : 'kill']++;
     if (by && by.kl !== undefined) by.kl++;
-    S.ev.push({ k: 'die', t: e.t, s: e.s, x: e.x, y: e.y, b, z: T[e.t].size || T[e.t].r * 2 });
+    S.ev.push({ k: 'die', t: e.t, s: e.s, a: e.a, x: e.x, y: e.y, b, z: T[e.t].size || T[e.t].r * 2 });
   }
 }
 function power1(S, u) { let m = 1; if (!T[u.t].b && S.up[u.s].surtension) m *= 1.2; if (u.kl >= 3) m *= 1.15; return m; }
