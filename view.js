@@ -174,7 +174,7 @@ function frame(al, now, dt, ui) {
     if (!visible(e)) continue;
     let x = e.px + (e.x - e.px) * al, y = e.py + (e.y - e.py) * al, tilt = 0; const air = d.cls === 'a', walk = d.arm === 'inf' && (e.x !== e.px || e.y !== e.py);
     const h = air ? 1.7 + Math.sin(now * 2 + e.id) * .08 : (d.cls === 'h' && d.arm !== 'inf') || e.t === 'drone' ? .06 + Math.sin(now * 5 + e.id) * .02 : walk ? Math.abs(Math.sin(now * 9 + e.id)) * .04 : 0; const pro = d.arm === 'inf' && window.LZA && !LZA.off, ft = pro ? fire.get(e.id) : undefined; if (ft !== undefined && now - ft > .24) fire.delete(e.id);
-    const step = !pro ? '' : ft !== undefined && now - ft <= .24 ? '~k' : walk ? ['~a', '', '~b', ''][Math.floor(now * 9 / Math.PI * 2 + e.id * 1.3) & 3] : '';
+    const step = !pro ? '' : ft !== undefined && now - ft <= .3 ? '~k' + Math.min(2, (now - ft) * 10 | 0) : walk ? '~r' + (Math.floor(now * 13 + e.id * 1.3) & 7) : '';
     const at = anim.get(e.id); if (at !== undefined) { const q = (now - at) / .28; if (q >= 1) anim.delete(e.id); else { const k = Math.sin(q * Math.PI); x += Math.cos(e.a) * k * .28; y += Math.sin(e.a) * k * .28; tilt = -k * .55; } }
     else if (air) tilt = Math.sin(now * 1.5 + e.id) * .06; else if (walk) tilt = Math.sin(now * 9 + e.id) * .05;
     put(e.t + step, fac, x, h, y, e.a, tilt); if (d.arm !== 'inf') halo(x, y, d.r * 4.5, e.t === 'flammeuse' ? K.warn : TEAM[fac], air ? .25 : .45); if (e.t === 'char') put('char_t', fac, x, 0, y, e.ta);

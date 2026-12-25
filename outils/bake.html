@@ -6,11 +6,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 const L = new GLTFLoader(), D = new DRACOLoader(); D.setDecoderPath('./node_modules/three/examples/jsm/libs/draco/'); L.setDRACOLoader(D);
 const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
-window.bake = it => new Promise((ok, ko) => L.load('glb/' + it.f, o => { try {
+window.bake = it => new Promise((ok, ko) => L.load('glb/' + it.f, async o => { try {
   const m = o.scene;
   if (it.arms) m.traverse(c => { if (c.isBone && /^UpperArm/.test(c.name)) c.rotation.z += /L$/.test(c.name) ? -it.arms : it.arms; });
   if (it.pose) m.traverse(c => { if (c.isBone) for (const k in it.pose) if (new RegExp(k).test(c.name)) { c.rotation.x += it.pose[k][0]; c.rotation.y += it.pose[k][1]; c.rotation.z += it.pose[k][2]; } });
   if (it.a) { const cl = o.animations.find(a => a.name.endsWith(it.a)) || o.animations.find(a => a.name.includes(it.a)); if (!cl) throw new Error('anim ' + it.a + ' / ' + o.animations.map(a => a.name)); const mx = new THREE.AnimationMixer(m); mx.clipAction(cl).play(); mx.setTime(it.t ?? 0); }
+  if (it.rt) { // reciblage : on reporte sur ce squelette la rotation (en repère monde) de chaque os du même nom d'un autre modèle animé
+    const so = await L.loadAsync('glb/' + it.rt.f), sm = so.scene; sm.updateMatrixWorld(true); const rest = {}, q = new THREE.Quaternion();
+    sm.traverse(c => { if (c.isBone) rest[c.name] = c.getWorldQuaternion(new THREE.Quaternion()); });
+    const dir = c => { const k = c.children.find(x => x.isBone && !/Thumb|Index|Middle|Ring|Pinky/.test(x.name)); return k ? k.getWorldPosition(new THREE.Vector3()).sub(c.getWorldPosition(new THREE.Vector3())).normalize() : null; }, sd = {}; sm.traverse(c => { if (c.isBone) sd[c.name] = dir(c); });
+    const cl = so.animations.find(a => a.name.endsWith(it.rt.a)); if (!cl) throw new Error('anim ' + it.rt.a + ' / ' + so.animations.map(a => a.name));
+    const mx = new THREE.AnimationMixer(sm); mx.clipAction(cl).play(); mx.setTime(it.rt.t || 0); sm.updateMatrixWorld(true); const dw = {}; let hip = 0;
+    sm.traverse(c => { if (c.isBone && rest[c.name]) dw[c.name] = c.getWorldQuaternion(new THREE.Quaternion()).multiply(rest[c.name].clone().invert()); });
+    m.updateMatrixWorld(true); const tr = {}; m.traverse(c => { if (c.isBone) tr[c.name] = c.getWorldQuaternion(new THREE.Quaternion()); }); const td = {}; m.traverse(c => { if (c.isBone) td[c.name] = dir(c); });
+    m.traverse(c => { if (c.isBone && dw[c.name] && !(it.rt.skip && new RegExp(it.rt.skip).test(c.name))) { const want = dw[c.name].clone(); if (td[c.name] && sd[c.name]) want.multiply(new THREE.Quaternion().setFromUnitVectors(td[c.name], sd[c.name])); want.multiply(tr[c.name]); c.parent.updateWorldMatrix(true, false); const pq = c.parent.getWorldQuaternion(q).invert(); c.quaternion.copy(pq.multiply(want)); c.updateMatrixWorld(true); } });
+  }
   m.rotation.y = Math.PI / 2 + (it.yaw || 0); m.updateMatrixWorld(true);
   const tris = [], v = new THREE.Vector3(), mats = {};
   const nm = c => c.name + '/' + (c.parent ? c.parent.name : ''), all = []; let piv = null; if (it.pivot) m.traverse(c => { if (!piv && it.pivot !== 'origin' && new RegExp(it.pivot).test(c.name)) piv = c.getWorldPosition(new THREE.Vector3()); }); if (it.pivot === 'origin') piv = new THREE.Vector3();
