@@ -92,7 +92,12 @@ function load(state, side) {
   }
   c.putImageData(im, 0, 0);
   const quad = (y, tex, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, y, 0, N, y, 0, N, y, N, 0, y, N], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return new THREE.Mesh(g, new (extra ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)(Object.assign({ map: tex }, extra || { roughness: .92, metalness: 0 }))); };
-  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ground = quad(0, tex); ground.receiveShadow = true; world.add(ground); groundM = ground.material;
+  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ground = quad(0, tex); ground.receiveShadow = true; world.add(ground); groundM = ground.material; noRefl.length = 0; noRefl.push(ground, glow, scorch);
+  // sol mouillé : il renvoie l'image de la scène vue en miroir, plus fort dans les flaques
+  groundM.onBeforeCompile = sh => { sh.uniforms.tRefl = wetU.t; sh.uniforms.wetK = wetU.k; sh.uniforms.wetR = wetU.r;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRefl; uniform float wetK; uniform vec2 wetR;\nfloat wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.), f.x), f.y); }')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (wetK > 0.) { vec2 wp = vMapUv * ' + N.toFixed(1) + '; float pud = smoothstep(.42, .62, wn(wp * .55) * .65 + wn(wp * 1.7) * .35); vec2 su = gl_FragCoord.xy / wetR; su.y = 1. - su.y; su += (vec2(wn(wp * 9.), wn(wp * 9. + 7.)) - .5) * .012 * (1. - pud); vec3 rf = texture2D(tRefl, su).rgb; totalEmissiveRadiance += rf * wetK * (.16 + .62 * pud); diffuseColor.rgb *= 1. - .35 * pud * step(.001, wetK); }'); };
+  groundM.needsUpdate = true;
   // rochers
   const rocks = []; for (let i = 0; i < N * N; i++) if (S.ter[i] === 1) rocks.push(i);
   const rmat = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 }), col = new THREE.Color(), deco = window.LZA && !LZA.off && LZA.d_box, pro = false; // rochers professionnels essayés puis écartés : deux fois plus lourds pour un gain à peine visible
@@ -113,7 +118,7 @@ function load(state, side) {
   crIdx = S.crl.slice(); crystals = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.3), new THREE.MeshStandardMaterial({ color: K.lumen, emissive: K.lumen, emissiveIntensity: .7, roughness: .15, metalness: .1, flatShading: true }), crIdx.length * 2); crystals.frustumCulled = false; world.add(crystals); syncCrystals();
   // brouillard de guerre
   fogData = new Uint8Array(N * N * 4); fogCur = new Float32Array(N * N).fill(me < 0 ? 0 : 245); fogTex = new THREE.DataTexture(fogData, N, N); fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter;
-  const fq = quad(.04, fogTex, { transparent: true, depthTest: false, depthWrite: false }); fq.renderOrder = 10; world.add(fq);
+  const fq = quad(.04, fogTex, { transparent: true, depthTest: false, depthWrite: false }); fq.renderOrder = 10; world.add(fq); noRefl.push(fq);
   // carte réduite
   miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = N; const mc = miniBase.getContext('2d'), mi = mc.createImageData(N, N);
   for (let i = 0; i < N * N; i++) { const t = S.ter[i], q = t === 1 ? [36, 33, 52] : t === 2 ? [30, 170, 170] : t === 3 ? [110, 64, 48] : [78, 72, 100]; mi.data.set([q[0], q[1], q[2], 255], i * 4); } mc.putImageData(mi, 0, 0);
@@ -214,7 +219,7 @@ function ship(c, x, y, w, col, fire) { // silhouette du Léviathan
 }
 function overlay(now, dt, ui) {
   const c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, Hh); c.lineCap = 'round';
-  if (STYLES[style].rain && quality > 0) { const tt = performance.now() / 1000; c.strokeStyle = 'rgba(150,215,255,.16)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 90; i++) { const sp = 1.6 + (i * 37 % 10) / 9, ph = (tt * sp + i * .618) % 1, x = (i * 97.3 % (W + 80)) - 40 - ph * 26, y0 = ph * (Hh + 60) - 40, l = 16 + sp * 10; c.moveTo(x, y0); c.lineTo(x - l * .22, y0 + l); } c.stroke(); }
+  if (STYLES[style].rain && quality > 0) { const tt = performance.now() / 1000; c.strokeStyle = 'rgba(170,220,255,.2)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 150; i++) { const sp = 1.6 + (i * 37 % 10) / 9, ph = (tt * sp + i * .618) % 1, x = (i * 97.3 % (W + 80)) - 40 - ph * 26, y0 = ph * (Hh + 60) - 40, l = 16 + sp * 10; c.moveTo(x, y0); c.lineTo(x - l * .22, y0 + l); } c.stroke(); }
   const sq = Math.sin(PITCH), ell = (x, y, r, s) => { c.beginPath(); c.ellipse(x, y, r * s, r * s * sq, 0, 0, 7); };
   // sélection et barres de vie
   for (const { x, y, s, e, h } of scr.values()) {
@@ -311,13 +316,13 @@ function setStyle(k) {
   scene.traverse(o => { if (o.material && o.material.userData.unit) o.material = unitMat(); });
 }
 /* ---------- lueurs néon : les zones très lumineuses débordent en halo ---------- */
-let bloomOK, bl = null;
+let bloomOK, bl = null; const noRefl = [], wetU = { t: { value: null }, k: { value: 0 }, r: { value: new THREE.Vector2(1, 1) } }, rcam = new THREE.PerspectiveCamera();
 function bloomInit() {
   const g = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !g.getExtension('EXT_color_buffer_float')) return bloomOK = false;
   const w = Math.max(2, W * dpr | 0), h = Math.max(2, Hh * dpr | 0), rt = (x, y, o) => new THREE.WebGLRenderTarget(x, y, Object.assign({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, o));
   const vs = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', mk = (fs, un) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: un, depthTest: false, depthWrite: false });
-  if (bl) { for (const t of [bl.main, bl.a1, bl.b1, bl.a2, bl.b2]) t.dispose(); bl.main.depthTexture.dispose(); }
-  bl = { w, h, main: rt(w, h, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(w, h) }), a1: rt(w >> 1, h >> 1), b1: rt(w >> 1, h >> 1), a2: rt(w >> 3, h >> 3), b2: rt(w >> 3, h >> 3), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad: new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc: new THREE.Scene(),
+  if (bl) { for (const t of [bl.main, bl.a1, bl.b1, bl.a2, bl.b2, bl.refl]) t.dispose(); bl.main.depthTexture.dispose(); }
+  bl = { w, h, main: rt(w, h, { depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(w, h) }), refl: rt(w >> 1, h >> 1, { depthBuffer: true }), a1: rt(w >> 1, h >> 1), b1: rt(w >> 1, h >> 1), a2: rt(w >> 3, h >> 3), b2: rt(w >> 3, h >> 3), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad: new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc: new THREE.Scene(),
     bright: mk('uniform sampler2D t; varying vec2 u; void main() { vec3 c = texture2D(t, u).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.95, 1.6, l), 1.); }', { t: { value: null } }),
     blur: mk('uniform sampler2D t; uniform vec2 d; varying vec2 u; void main() { vec3 c = texture2D(t, u).rgb * .227; c += (texture2D(t, u + d * 1.385).rgb + texture2D(t, u - d * 1.385).rgb) * .316; c += (texture2D(t, u + d * 3.231).rgb + texture2D(t, u - d * 3.231).rgb) * .07; gl_FragColor = vec4(c, 1.); }', { t: { value: null }, d: { value: new THREE.Vector2() } }),
     mix: mk('uniform sampler2D t, b1, b2, dp; uniform float k; uniform vec4 P; uniform vec2 px; varying vec2 u;\nfloat lz(vec2 q) { float z = texture2D(dp, q).x * 2. - 1.; return 2. * P.y * P.z / (P.z + P.y - z * (P.z - P.y)); }\nvoid main() { vec3 c = texture2D(t, u).rgb;\nif (P.x > 0.) { float d = lz(u); vec2 o = px * 1.25; float e = abs(lz(u + vec2(o.x, 0.)) + lz(u - vec2(o.x, 0.)) - 2. * d) + abs(lz(u + vec2(0., o.y)) + lz(u - vec2(0., o.y)) - 2. * d); c = mix(c, vec3(.012, .004, .03), smoothstep(.006, .02, e / d) * P.x); }\nc += (texture2D(b1, u).rgb * .55 + texture2D(b2, u).rgb * .75) * k;\nif (P.w != 1.) { float l = dot(c, vec3(.299, .587, .114)); c = max(mix(vec3(l), c, P.w), 0.); vec2 q = u - .5; c *= 1. - dot(q, q) * .55; }\ngl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', { t: { value: null }, b1: { value: null }, b2: { value: null }, dp: { value: null }, k: { value: 1 }, P: { value: new THREE.Vector4(0, 1, 100, 1) }, px: { value: new THREE.Vector2() } }) };
@@ -326,7 +331,11 @@ function bloomInit() {
 function bloomRender() {
   if (!bl || bl.w !== Math.max(2, W * dpr | 0) || bl.h !== Math.max(2, Hh * dpr | 0)) { if (!bloomInit()) return renderer.render(scene, camera); }
   const pass = (m, to) => { bl.quad.material = m; renderer.setRenderTarget(to); renderer.render(bl.sc, bl.cam); };
-  renderer.setRenderTarget(bl.main); renderer.render(scene, camera);
+  const wet = STYLES[style].wet ? 1 : 0; wetU.k.value = 0;
+  if (wet) { // passe miroir : la même scène vue depuis sous le sol, sans le sol ni les voiles posés dessus
+    rcam.copy(camera); rcam.position.y = -camera.position.y; rcam.up.set(0, 1, 0); rcam.lookAt(cam.x, 0, cam.y); rcam.updateMatrixWorld(); for (const o of noRefl) o.visible = false;
+    renderer.setRenderTarget(bl.refl); renderer.render(scene, rcam); for (const o of noRefl) o.visible = true; wetU.t.value = bl.refl.texture; wetU.r.value.set(bl.w, bl.h); wetU.k.value = STYLES[style].wetK || 1; renderer.shadowMap.autoUpdate = false; }
+  renderer.setRenderTarget(bl.main); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true;
   bl.bright.uniforms.t.value = bl.main.texture; pass(bl.bright, bl.a1);
   const blur = (from, to, x, y) => { bl.blur.uniforms.t.value = from.texture; bl.blur.uniforms.d.value.set(x / from.width, y / from.height); pass(bl.blur, to); };
   blur(bl.a1, bl.b1, 1, 0); blur(bl.b1, bl.a1, 0, 1); blur(bl.a1, bl.a2, 2, 0); blur(bl.a2, bl.b2, 0, 1); blur(bl.b2, bl.a2, 1, 0); blur(bl.a2, bl.b2, 0, 1);
