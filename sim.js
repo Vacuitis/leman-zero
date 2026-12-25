@@ -15,6 +15,8 @@ const T = {
   labo:      { b: 1, n: 'Labo', size: 2, hp: 800, cost: 900, time: 28, pw: -20, sight: 6, arm: 'bld', req: 'usine', d: 'Débloque Pirate, Mortier, améliorations et impulsion IEM.' },
 
   drone:     { n: 'Drone récolteur', at: 'noyau', hp: 320, sp: 2.3, cost: 400, time: 12, sight: 5, arm: 'veh', r: 0.42, cls: 'g', d: 'Récolte le lumen tout seul. À protéger.' },
+  // commando unique de chaque faction : un seul exemplaire à la fois
+  explo:     { n: 'Explorateur', at: 'noyau', uniq: 1, hp: 650, sp: 3.7, cost: 350, time: 14, sight: 12, arm: 'inf', r: 0.3, cls: 'h', w: 'pist', dmg: 9, cd: 0.3, range: 5.2, air: 1, run: 1, regen: 0.04, d: 'Commando unique : un seul à la fois. Très rapide, voit loin, traverse l’eau, tire en courant et se soigne seul hors combat. Idéal pour découvrir la carte.' },
   // infanterie de base, propre à chaque faction
   chaineur:  { n: 'Enchaîné', at: 'caserne', hp: 115, sp: 2.7, cost: 70, time: 5, sight: 7, arm: 'inf', r: 0.24, cls: 'g', w: 'chain', dmg: 13, cd: 0.6, range: 1.0, d: 'Motard à crête qui fouette à la chaîne électrifiée. Rapide, redoutable au contact, ne touche pas les volants.' },
   acolyte:   { n: 'Acolyte', at: 'caserne', hp: 50, sp: 1.9, cost: 100, time: 5, sight: 8, arm: 'inf', r: 0.24, cls: 'g', w: 'bolt', dmg: 8, cd: 0.7, range: 5.6, air: 1, d: 'Mage masqué aux yeux bleus. Tire des éclairs de loin, fragile au contact.' },
@@ -64,7 +66,7 @@ const FACTIONS = {
   yakuza: { n: 'The Yakuzas', c: 'Rouge', sp: 1, hp: 1, eco: 1.08, bonus: 'Récolte de lumen +8 %', style: 'Clan tatoué : pistoleros en costume et assassins au katana.', troops: ['kobun', 'percerail', 'lame'], moto: 'moto' },
 };
 for (const k in FACTIONS) FACTIONS[k].veh = ['drone', FACTIONS[k].moto, 'char', 'frelon', 'mortier'];
-const allowed = (f, t) => T[t].b || FACTIONS[f].troops.includes(t) || FACTIONS[f].veh.includes(t);
+const allowed = (f, t) => T[t].b || t === 'explo' || FACTIONS[f].troops.includes(t) || FACTIONS[f].veh.includes(t);
 const SIZE = { 2: 72, 3: 90, 4: 104 }; // côté de la carte selon le nombre de factions
 // Niveaux du Noyau, puis ultime utilisable une seule fois
 const CORE = {
@@ -190,6 +192,7 @@ function create(o) {
     const p = S.start[s], b = addBuilding(S, s, 'noyau', p.x - 1, p.y - 1, true);
     const f = S.fields[s], a = Math.atan2(f.y - b.y, f.x - b.x);
     for (let i = 0; i < 2; i++) { const u = spawn(S, s, 'drone', b.x + Math.cos(a) * 2.6 + i * 0.6, b.y + Math.sin(a) * 2.6); u.o = { k: 'harvest' }; }
+    spawn(S, s, 'explo', b.x - Math.cos(a) * 3.6, b.y - Math.sin(a) * 3.6);
     for (let i = 0; i < 3; i++) spawn(S, s, FACTIONS[S.fac[s]].troops[0], b.x - Math.cos(a) * 2.6 + i * 0.7, b.y - Math.sin(a) * 2.6);
   }
   vision(S);
@@ -432,7 +435,7 @@ function canPlace(S, s, t, tx, ty, margin) {
   return ok || !any ? '' : 'Trop loin de la base';
 }
 const cmd = {
-  whyNot(S, s, t) { const d = def(t); if (CORE[t]) { const l = t === 'noyau2' ? 2 : 3; if (S.lv[s] >= l) return 'Acquis'; if (S.lv[s] < l - 1) return 'Requiert niveau 2'; if (!has(S, s, 'noyau')) return 'Requiert Noyau'; if (!has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (S.ents.some(e => e.s === s && e.t === 'noyau' && e.q.some(q => q.t === t))) return 'En cours'; } else if (T[t]) { if (!allowed(S.fac[s], t)) return 'Réservé à une autre faction'; if (d.at && !has(S, s, d.at)) return 'Requiert ' + T[d.at].n; if (d.req && !has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (!d.b && pop(S, s) >= CAP) return 'Maximum ' + CAP + ' unités'; } else { if (!has(S, s, 'labo')) return 'Requiert Labo'; if (S.up[s][t]) return 'Acquis'; if (S.ents.some(e => e.s === s && e.t === 'labo' && e.q.some(q => q.t === t))) return 'En cours'; } if (S.money[s] < d.cost) return 'Lumen insuffisant'; return ''; },
+  whyNot(S, s, t) { const d = def(t); if (CORE[t]) { const l = t === 'noyau2' ? 2 : 3; if (S.lv[s] >= l) return 'Acquis'; if (S.lv[s] < l - 1) return 'Requiert niveau 2'; if (!has(S, s, 'noyau')) return 'Requiert Noyau'; if (!has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (S.ents.some(e => e.s === s && e.t === 'noyau' && e.q.some(q => q.t === t))) return 'En cours'; } else if (T[t]) { if (!allowed(S.fac[s], t)) return 'Réservé à une autre faction'; if (d.at && !has(S, s, d.at)) return 'Requiert ' + T[d.at].n; if (d.req && !has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (!d.b && pop(S, s) >= CAP) return 'Maximum ' + CAP + ' unités'; if (d.uniq && S.ents.some(e => e.s === s && (e.t === t || (e.q && e.q.some(q => q.t === t))))) return 'Un seul à la fois'; } else { if (!has(S, s, 'labo')) return 'Requiert Labo'; if (S.up[s][t]) return 'Acquis'; if (S.ents.some(e => e.s === s && e.t === 'labo' && e.q.some(q => q.t === t))) return 'En cours'; } if (S.money[s] < d.cost) return 'Lumen insuffisant'; return ''; },
   place(S, s, t, tx, ty) { const w = cmd.whyNot(S, s, t) || canPlace(S, s, t, tx, ty); if (w) return w; S.money[s] -= T[t].cost; const b = addBuilding(S, s, t, tx, ty, false); S.ev.push({ k: 'place', s, x: b.x, y: b.y }); return ''; },
   train(S, s, t) {
     const w = cmd.whyNot(S, s, t); if (w) return w; const d = def(t), at = CORE[t] ? 'noyau' : T[t] ? d.at : 'labo';
@@ -543,6 +546,7 @@ function stepB(S, b) {
 function stepU(S, u) {
   const d = T[u.t], t = S.t, o = u.o; u.px = u.x; u.py = u.y; if (u.emp > t) return; if (u.cd > 0) u.cd -= DT;
   if (u.kl >= 3 && t - u.lh > 5 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.01 * DT);
+  if (d.regen && t - u.lh > 4 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * d.regen * DT);
   if (o.k === 'harvest') harvest(S, u);
   else if (d.w) {
     let e = u.tg && S.map.get(u.tg); if (e && (!canHit(u, e) || !sees(S, u.s, e))) e = null;
@@ -671,8 +675,9 @@ function think(S, s) {
   }
 
   /* éclaireur : découvre les gisements */
+  if (t > 60 && m - reserve >= 700 && !cmd.whyNot(S, s, 'explo')) { cmd.train(S, s, 'explo'); m = S.money[s]; }
   let sc = mine.find(u => u.g === 9); const hid = S.fields.filter(f => !S.exp[s][(f.y | 0) * S.N + (f.x | 0)] && hyp(f.x - foe.x, f.y - foe.y) > 14).sort((a, b) => hyp(a.x - me.x, a.y - me.y) - hyp(b.x - me.x, b.y - me.y));
-  if (!sc && hid.length && t > 25) { sc = mine.find(u => u.t === MO && !u.g) || mine.find(u => u.t === U1 && !u.g); if (sc) { sc.g = 9; sc.o = { k: 'idle' }; } }
+  if (!sc && hid.length && t > 25) { sc = mine.find(u => u.t === 'explo' && !u.g) || mine.find(u => u.t === MO && !u.g) || mine.find(u => u.t === U1 && !u.g); if (sc) { sc.g = 9; sc.o = { k: 'idle' }; } }
   if (sc) { if (!hid.length) { sc.g = 0; cmd.order(S, s, [sc.id], 'move', me.x, me.y); } else if (sc.o.k === 'idle') cmd.order(S, s, [sc.id], 'move', hid[0].x, hid[0].y); }
 
   /* défense */

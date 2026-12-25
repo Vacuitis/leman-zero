@@ -170,7 +170,7 @@ $('cno').onclick = () => { ui.ghost = ui.aim = null; confirmBar(); };
 const GLYPH = { blindage: '<path d="M16 4l10 4v8c0 7-5 10-10 12C11 26 6 23 6 16V8z"/>', surtension: '<path d="M18 3L8 18h7l-2 11 11-16h-7z"/>', soutes: '<path d="M5 11l11-6 11 6v11l-11 6-11-6zM5 11l11 6 11-6M16 17v11"/>' };
 const TABS = { build: Z.BUILD, troops: [], veh: [], tech: ['noyau2', 'noyau3', 'blindage', 'surtension', 'soutes'] };
 function setTab(t) {
-  TABS.troops = Z.FACTIONS[S.fac[ME]].troops; TABS.veh = Z.FACTIONS[S.fac[ME]].veh;
+  TABS.troops = ['explo', ...Z.FACTIONS[S.fac[ME]].troops]; TABS.veh = Z.FACTIONS[S.fac[ME]].veh;
   ui.tab = t; for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === t);
   $('cards').innerHTML = TABS[t].map(k => { const d = Z.def(k); return `<button class="card" data-t="${k}">${GLYPH[k] ? `<svg viewBox="0 0 32 32">${GLYPH[k]}</svg>` : `<img alt="" src="${icons[k] || ''}">`}<b>${d.n.replace('Noyau niveau', 'Noyau niv.')}</b><span class="cost">${d.cost}</span><i class="n" hidden></i><u class="bar"></u></button>`; }).join('');
   $('cards').scrollLeft = 0; setInfo(''); cards();

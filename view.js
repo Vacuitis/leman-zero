@@ -57,7 +57,7 @@ function resize() {
   renderer.setPixelRatio(dpr); renderer.setSize(W, Hh, false); camera.aspect = W / Hh; camera.updateProjectionMatrix();
   fx.width = W * dpr; fx.height = Hh * dpr;
 }
-const geom = (k, fac, lv) => { const id = k + fac + (lv || ''); return geo[id] || (geo[id] = MODEL[k](TEAM[fac], lv, fac).build()); };
+const geom = (k, fac, lv) => { const id = k + fac + (lv || ''); if (geo[id]) return geo[id]; const [b, pose] = k.split('~'); LZM.pose = pose || ''; const g = MODEL[b](TEAM[fac], lv, fac).build(); LZM.pose = ''; return geo[id] = g; }; // « type~a » et « type~b » : images de marche
 
 function hash(x, y) { let h = (x * 374761393 + y * 668265263) ^ 0x5bf03635; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function load(state, side) {
@@ -157,10 +157,10 @@ function frame(al, now, dt, ui) {
     }
     if (!visible(e)) continue;
     let x = e.px + (e.x - e.px) * al, y = e.py + (e.y - e.py) * al, tilt = 0; const air = d.cls === 'a', walk = d.arm === 'inf' && (e.x !== e.px || e.y !== e.py);
-    const h = air ? 1.7 + Math.sin(now * 2 + e.id) * .08 : d.cls === 'h' || e.t === 'drone' ? .06 + Math.sin(now * 5 + e.id) * .02 : walk ? Math.abs(Math.sin(now * 11 + e.id)) * .07 : 0;
+    const h = air ? 1.7 + Math.sin(now * 2 + e.id) * .08 : (d.cls === 'h' && d.arm !== 'inf') || e.t === 'drone' ? .06 + Math.sin(now * 5 + e.id) * .02 : walk ? Math.abs(Math.sin(now * 9 + e.id)) * .04 : 0; const step = walk && window.LZA && !LZA.off ? ['~a', '', '~b', ''][Math.floor(now * 9 / Math.PI * 2 + e.id * 1.3) & 3] : '';
     const at = anim.get(e.id); if (at !== undefined) { const q = (now - at) / .28; if (q >= 1) anim.delete(e.id); else { const k = Math.sin(q * Math.PI); x += Math.cos(e.a) * k * .28; y += Math.sin(e.a) * k * .28; tilt = -k * .55; } }
-    else if (air) tilt = Math.sin(now * 1.5 + e.id) * .06; else if (walk) tilt = Math.sin(now * 11 + e.id) * .08;
-    put(e.t, fac, x, h, y, e.a, tilt); if (d.arm !== 'inf') halo(x, y, d.r * 4.5, e.t === 'flammeuse' ? K.warn : TEAM[fac], air ? .25 : .45); if (e.t === 'char') put('char_t', fac, x, 0, y, e.ta);
+    else if (air) tilt = Math.sin(now * 1.5 + e.id) * .06; else if (walk) tilt = Math.sin(now * 9 + e.id) * .05;
+    put(e.t + step, fac, x, h, y, e.a, tilt); if (d.arm !== 'inf') halo(x, y, d.r * 4.5, e.t === 'flammeuse' ? K.warn : TEAM[fac], air ? .25 : .45); if (e.t === 'char') put('char_t', fac, x, 0, y, e.ta);
     const p = proj(x, h, y); scr.set(e.id, { x: p[0], y: p[1], s: p[2], e, wx: x, wy: y, h });
   }
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }

@@ -12,7 +12,7 @@ const cam = new THREE.OrthographicCamera(-wv / 2, wv / 2, hh / 2, -hh / 2, .1, 1
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, metalness: .3 });
 const TEAM = [0x8fe000, 0x2f8bff, 0xff8a1f, 0xf0243e], facs = ['crazy', 'priest', 'tough', 'yakuza'];
 const names = (q.get('m') || Object.keys(LZA).join()).split(','); let tris = 0;
-names.forEach((n, i) => { const tc = TEAM[i % 4], fac = facs[i % 4]; const geo = LZM.MODEL[n] ? LZM.MODEL[n](tc, +(q.get('lv') || 0), fac).build() : new LZM.Mesher().raw(n, (nm, hex) => /^(Main|Orange|Material\.001)$/.test(nm) || hex === '#e4941c' ? tc : null).build();
+names.forEach((n, i) => { const tc = TEAM[i % 4], fac = facs[i % 4]; const [nb, po] = n.split('~'); LZM.pose = po || ''; const geo = LZM.MODEL[nb] ? LZM.MODEL[nb](tc, 0, fac).build() : LZM.MODEL[n] ? LZM.MODEL[n](tc, +(q.get('lv') || 0), fac).build() : new LZM.Mesher().raw(n, (nm, hex) => /^(Main|Orange|Material\.001)$/.test(nm) || hex === '#e4941c' ? tc : null).build();
   tris += geo.attributes.position.count / 3; const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.position.set((i % cols - (cols - 1) / 2) * sp, 0, (Math.floor(i / cols) - (Math.ceil(names.length / cols) - 1) / 2) * sp); m.rotation.y = +(q.get('r') || .6); sc.add(m); });
 r.render(sc, cam); document.title = 'done ' + tris;
 </script></body></html>

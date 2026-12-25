@@ -158,18 +158,39 @@ const MODEL = {
 };
 const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne: 1.3, labo: 1.3, tourelle: .8 };
 // Corps professionnels des combattants, avec les signes de chaque faction : crête, masque aux yeux bleus, tatouages de métal, costume.
+// image de marche demandée par l'affichage : '' (debout), 'a' ou 'b' (une jambe en avant, puis l'autre)
+const posed = n => { const p = window.LZM && window.LZM.pose; return p && window.LZA[n + '_' + p] ? n + '_' + p : n; };
 function man(fac, tc) {
   if (!window.LZA || window.LZA.off || !window.LZA['m_' + fac]) return manOld(fac, tc);
   const m = new Mesher(), robe = 0x2c3350;
   // corps élargis exprès : à l'échelle d'un jeu de stratégie, des proportions réalistes seraient illisibles
-  if (fac === 'crazy') m.raw('m_crazy', n => /^Red/.test(n) ? [tc, 1.6] : n === 'Black' ? 0x3a3446 : null, [1.5, 1, 1.5], .13).cyl(0, .05, .14, 5, K.light, -.02, .8, .25).cyl(0, .05, .14, 5, K.light, -.02, .8, -.25).box(.1, .04, .54, K.dark, -.02, .725, 0)
+  if (fac === 'crazy') m.raw(posed('m_crazy'), n => /^Red/.test(n) ? [tc, 1.6] : n === 'Black' ? 0x3a3446 : null, [1.5, 1, 1.5]).cyl(0, .05, .14, 5, K.light, -.02, .8, .25).cyl(0, .05, .14, 5, K.light, -.02, .8, -.25).box(.1, .04, .54, K.dark, -.02, .725, 0)
     .cyl(0, .05, .2, 4, tc, .07, 1, 0, [0, 0, -.35], 2).cyl(0, .055, .24, 4, tc, -.01, 1.03, 0, null, 2).cyl(0, .055, .22, 4, tc, -.09, 1.01, 0, [0, 0, .4], 2).cyl(0, .05, .18, 4, tc, -.16, .95, 0, [0, 0, .8], 2);
-  else if (fac === 'tough') m.raw('m_tough', n => n === 'Red_Dark' ? tc : n === 'Hair' ? K.dark : null, [1.8, .98, 1.8], .2).box(.22, .03, .5, K.light, .07, .67, 0, null, 1.5).box(.21, .03, .46, K.light, .07, .58, 0, null, 1.5).box(.13, .035, .13, K.light, .05, .67, .36, null, 1.5).box(.13, .035, .13, K.light, .05, .67, -.36, null, 1.5);
-  else if (fac === 'priest') m.raw('m_priest', n => n === 'Visor' ? [K.cyan, 3] : n === 'Swat' ? 0x5868a8 : n === 'Skin' ? K.light : 0x3a4470, [1.5, .95, 1.5], .15).cyl(.19, .31, .46, 9, 0x3a4470, 0, .23, 0).cyl(.32, .32, .035, 9, tc, 0, .03, 0, null, 1.6).box(.04, .4, .12, tc, .23, .27, 0, null, 1.5)
+  else if (fac === 'tough') m.raw(posed('m_tough'), n => n === 'Red_Dark' ? tc : n === 'Hair' ? K.dark : null, [1.8, .98, 1.8]).box(.22, .03, .5, K.light, .07, .67, 0, null, 1.5).box(.21, .03, .46, K.light, .07, .58, 0, null, 1.5).box(.13, .035, .13, K.light, .05, .67, .36, null, 1.5).box(.13, .035, .13, K.light, .05, .67, -.36, null, 1.5);
+  else if (fac === 'priest') m.raw(posed('m_priest'), n => n === 'Visor' ? [K.cyan, 3] : n === 'Swat' ? 0x5868a8 : n === 'Skin' ? K.light : 0x3a4470, [1.5, .95, 1.5]).cyl(.19, .31, .46, 9, 0x3a4470, 0, .23, 0).cyl(.32, .32, .035, 9, tc, 0, .03, 0, null, 1.6).box(.04, .4, .12, tc, .23, .27, 0, null, 1.5)
     .box(.03, .16, .17, K.light, .045, .875, 0).box(.02, .035, .05, K.cyan, .065, .895, .045, null, 3.2).box(.02, .035, .05, K.cyan, .065, .895, -.045, null, 3.2);
-  else m.raw('m_yakuza', n => n === 'Tie' ? [tc, 2.2] : n === 'Hair' ? 0x0e0c12 : n === 'Suit' ? 0x2c3444 : null, [1.5, .95, 1.5], .15).box(.03, .035, .19, 0x0e0c12, .09, .885, 0).box(.09, .045, .1, tc, .2, .7, .245, null, 2).box(.09, .045, .1, tc, .18, .6, -.23, null, 2).box(.02, .2, .05, tc, .1, .62, 0, null, 2);
+  else m.raw(posed('m_yakuza'), n => n === 'Tie' ? [tc, 2.2] : n === 'Hair' ? 0x0e0c12 : n === 'Suit' ? 0x2c3444 : null, [1.5, .95, 1.5]).box(.03, .035, .19, 0x0e0c12, .09, .885, 0).box(.09, .045, .1, tc, .2, .7, .245, null, 2).box(.09, .045, .1, tc, .18, .6, -.23, null, 2).box(.02, .2, .05, tc, .1, .62, 0, null, 2);
   m.sh = [.08, .29, .07]; return m;
 }
+// L'Explorateur : commando unique de chaque faction, plus grand et plus détaillé que la troupe.
+function hero(fac, tc) {
+  const m = new Mesher(), S = [1.6, 1.08, 1.6];
+  if (!window.LZA || window.LZA.off || !window.LZA['x_' + fac]) { const o = manOld(fac, tc); o.box(.5, .06, .06, K.light, .3, .44, .17).box(.1, .08, .08, tc, .5, .44, .17, null, 2.4).box(.14, .24, .24, K.steel, -.16, .42, 0).cyl(.012, .012, .4, 4, K.light, -.18, .7, .08).sph(.04, tc, -.18, .9, .08, 3).cyl(.34, .34, .02, 14, tc, 0, .012, 0, null, 1.8); return o.scale(1.25); }
+  if (fac === 'crazy') m.raw(posed('x_crazy'), n => /^Red/.test(n) ? [tc, 1.8] : n === 'Black' ? 0x3a3446 : n === 'LightBlue' ? 0x4a5a72 : null, S)
+    .cyl(0, .06, .26, 4, tc, .09, 1.1, 0, [0, 0, -.35], 2.2).cyl(0, .065, .3, 4, tc, 0, 1.14, 0, null, 2.2).cyl(0, .065, .28, 4, tc, -.1, 1.11, 0, [0, 0, .4], 2.2).cyl(0, .06, .22, 4, tc, -.18, 1.04, 0, [0, 0, .8], 2.2)
+    .cyl(0, .055, .16, 5, K.light, -.02, .88, .27).cyl(0, .055, .16, 5, K.light, -.02, .88, -.27).box(.03, .04, .2, K.cyan, .1, .955, 0, null, 2.6);
+  else if (fac === 'priest') m.raw(posed('x_priest'), n => n === 'SciFi_Light_Accent' ? tc : n === 'SciFi_Light' ? K.light : n === 'SciFi_Main' ? 0x4a5a94 : n === 'SciFi_MainDark' ? 0x2c3350 : null, S)
+    .box(.02, .04, .06, K.cyan, .13, 1.0, .05, null, 3.4).box(.02, .04, .06, K.cyan, .13, 1.0, -.05, null, 3.4).add(new THREE.TorusGeometry(.2, .018, 5, 18), K.cyan, 0, 1.2, 0, [H, 0, 0], 3);
+  else if (fac === 'tough') m.raw(posed('x_tough'), n => n === 'Green' ? new THREE.Color(tc).multiplyScalar(.6).getHex() : n === 'LightGreen' ? tc : n === 'Hair' ? K.dark : null, [1.85, 1.1, 1.85])
+    .box(.24, .03, .52, K.light, .04, .78, 0, null, 1.5).box(.14, .04, .14, K.light, .03, .78, .38, null, 1.5).box(.14, .04, .14, K.light, .03, .78, -.38, null, 1.5).cyl(.07, .035, .6, 8, K.light, -.2, .75, -.1, [.5, 0, 0]);
+  else m.raw(posed('x_yakuza'), n => n === 'Suit' ? 0xe6e0d6 : n === 'Tie' ? [tc, 2.4] : n === 'Hair' ? 0x0e0c12 : n === 'White' ? 0x1a1820 : null, S)
+    .box(.03, .04, .2, 0x0e0c12, .1, .995, 0).box(.02, .22, .06, tc, .11, .7, 0, null, 2.2).box(.7, .025, .05, K.light, -.16, .72, 0, [.9, 0, .9], 1.9).box(.14, .04, .07, K.dark, -.16, .5, .14, [.9, 0, .9]);
+  // équipement d'exploration commun : fusil, sac à antenne, balise et halo au sol
+  return m.box(.52, .06, .06, K.light, .44, .8, .25).box(.16, .11, .08, K.dark, .26, .78, .25).box(.1, .08, .08, tc, .68, .8, .25, null, 2.6).box(.05, .12, .04, K.dark, .34, .72, .25)
+    .box(.13, .26, .26, K.steel, -.17, .72, 0).box(.14, .05, .27, tc, -.17, .76, 0, null, 1.8).cyl(.012, .012, .46, 4, K.light, -.2, 1.05, .09).sph(.045, tc, -.2, 1.3, .09, 3.2)
+    .cyl(.36, .36, .02, 16, tc, 0, .012, 0, null, 1.8).cyl(.3, .3, .024, 16, K.dark, 0, .012, 0);
+}
+MODEL.explo = (tc, lv, fac) => hero(fac, tc);
 // Modèles professionnels (assets.js, packs Quaternius en CC0) quand ils sont chargés ; sinon les formes maison ci-dessus restent en place.
 if (window.LZA) {
   const dim = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
