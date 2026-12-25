@@ -50,5 +50,117 @@
 "f": "ultimate_space_pack/Rover_2-transformed.glb",
 "len": 1,
 "grid": 44
+},
+{
+"n": "m_crazy",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pose": {
+"^UpperArm": [
+-1.35,
+0,
+0
+],
+"^LowerArmR": [
+1.3,
+0,
+0
+],
+"^LowerArmL": [
+0.35,
+0,
+0
+]
+},
+"at": [
+"HandR",
+"HandL",
+"Head"
+],
+"grid": 30
+},
+{
+"n": "m_yakuza",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pose": {
+"^UpperArm": [
+-1.35,
+0,
+0
+],
+"^LowerArmR": [
+1.3,
+0,
+0
+],
+"^LowerArmL": [
+0.35,
+0,
+0
+]
+},
+"at": [
+"HandR",
+"HandL",
+"Head"
+],
+"grid": 30
+},
+{
+"n": "m_tough",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pose": {
+"^UpperArm": [
+-1.35,
+0,
+0
+],
+"^LowerArmR": [
+1.3,
+0,
+0
+],
+"^LowerArmL": [
+0.35,
+0,
+0
+]
+},
+"at": [
+"HandR",
+"HandL",
+"Head"
+],
+"grid": 30
+},
+{
+"n": "m_priest",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pose": {
+"^UpperArm": [
+-1.35,
+0,
+0
+],
+"^LowerArmR": [
+1.3,
+0,
+0
+],
+"^LowerArmL": [
+0.35,
+0,
+0
+]
+},
+"at": [
+"HandR",
+"HandL",
+"Head"
+],
+"grid": 30
 }
 ]

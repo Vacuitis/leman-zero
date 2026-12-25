@@ -27,6 +27,7 @@ function softBox(w, h, d, top) {
 class Mesher {
   constructor() { this.p = []; this.n = []; this.c = []; this.g = []; this.k = 0; }
   add(g, col, x, y, z, rot, glow) {
+    if (this.sh) { x += this.sh[0]; y += this.sh[1]; z += this.sh[2]; } // pièces ajoutées à un corps professionnel : ramenées vers sa main
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(1, 1, 1));
     if (g.index) g = g.toNonIndexed(); crease(g, 52); g.applyMatrix4(m);
     const P = g.attributes.position.array, Nn = g.attributes.normal.array, c = new THREE.Color(col), k = (glow || 1) * (glow ? 1 : .94 + ((this.k++ * 7) % 5) * .03); // légère variation de teinte par pièce
@@ -39,13 +40,14 @@ class Mesher {
   cyl(rt, rb, h, seg, col, x, y, z, rot, glow) { const r = Math.max(rt, rb); if (seg > 5) seg = Math.max(seg, r > .3 ? 22 : r > .09 ? 14 : 9); return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, rot, glow); }
   sph(r, col, x, y, z, glow, det) { return this.add(new THREE.IcosahedronGeometry(r, r > .2 ? 3 : 2), col, x, y, z, null, glow); }
   dome(r, col, x, y, z, glow) { return this.add(new THREE.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, H), col, x, y, z, null, glow); }
+  merge(o, dx, dy, dz) { for (let i = 0; i < o.p.length; i += 3) { this.p.push(o.p[i] + (dx || 0), o.p[i + 1] + (dy || 0), o.p[i + 2] + (dz || 0)); this.n.push(o.n[i], o.n[i + 1], o.n[i + 2]); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); this.g.push(o.g[i / 3]); } return this; }
   scale(k) { for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
   // modèle professionnel précalculé (assets.js) : `paint(nom, teinte)` renvoie une couleur, ou [couleur, éclat]
   raw(name, paint, s, x, y, z, yaw) {
     const A = window.LZA && window.LZA[name]; if (!A) return this;
     if (!A.V) { const dec = (b, T) => { const t = atob(b), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new T(u.buffer); }; A.V = dec(A.v, Int16Array); A.I = dec(A.i, A.V.length / 3 > 65535 ? Uint32Array : Uint16Array); }
-    const k = A.k * (s || 1), cs = Math.cos(yaw || 0), sn = Math.sin(yaw || 0), P = new Float32Array(A.I.length * 3);
-    for (let i = 0; i < A.I.length; i++) { const v = A.I[i] * 3, px = A.V[v] * k, pz = A.V[v + 2] * k; P[i * 3] = px * cs + pz * sn + (x || 0); P[i * 3 + 1] = A.V[v + 1] * k + (y || 0); P[i * 3 + 2] = pz * cs - px * sn + (z || 0); }
+    const q = Array.isArray(s) ? s : [s || 1, s || 1, s || 1], k = A.k, cs = Math.cos(yaw || 0), sn = Math.sin(yaw || 0), P = new Float32Array(A.I.length * 3);
+    for (let i = 0; i < A.I.length; i++) { const v = A.I[i] * 3, px = A.V[v] * k * q[0], pz = A.V[v + 2] * k * q[2]; P[i * 3] = px * cs + pz * sn + (x || 0); P[i * 3 + 1] = A.V[v + 1] * k * q[1] + (y || 0); P[i * 3 + 2] = pz * cs - px * sn + (z || 0); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); crease(g, 40); const Nn = g.attributes.normal.array, c = new THREE.Color(); let o = 0;
     for (const [nm, hex, em, nt] of A.g) { let r = paint ? paint(nm, hex) : null, glow = em ? 2.2 : 0; if (Array.isArray(r)) { glow = r[1]; r = r[0]; } c.set(r == null ? hex : r); const m = glow || 1;
       for (let i = o * 3; i < (o + nt) * 3; i++) { this.p.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); this.n.push(Nn[i * 3], Nn[i * 3 + 1], Nn[i * 3 + 2]); this.c.push(c.r * m, c.g * m, c.b * m); this.g.push(glow > 1 ? 1 : 0); } o += nt; }
@@ -64,7 +66,7 @@ class Mesher {
 const wins = (m, n, x0, x1, y, z, side, col) => { for (let i = 0; i < n; i++) { const t = n === 1 ? .5 : i / (n - 1), p = x0 + (x1 - x0) * t; if ((i * 5 + n) % 4 === 3) continue; side ? m.box(.03, .12, .14, col || K.win, z, y, p, null, 2.4) : m.box(.14, .12, .03, col || K.win, p, y, z, null, 2.4); } return m; };
 
 // Silhouette d'un combattant selon sa faction : crête, masque aux yeux bleus, tatouages de métal, costume.
-function man(fac, tc) {
+function manOld(fac, tc) {
   const m = new Mesher();
   if (fac === 'priest') return m.cyl(.1, .21, .46, 7, 0x2c3350, 0, .23, 0).cyl(.215, .215, .03, 7, tc, 0, .03, 0, null, 1.6).box(.05, .4, .1, tc, .13, .26, 0, null, 1.5).box(.16, .1, .32, 0x2c3350, 0, .44, 0).box(.07, .2, .07, 0x2c3350, .04, .36, .17).box(.07, .2, .07, 0x2c3350, .04, .36, -.17)
     .sph(.115, 0x2c3350, -.01, .6, 0, 1, 1).box(.05, .15, .14, K.light, .09, .6, 0).box(.03, .03, .035, K.cyan, .115, .625, .04, null, 3.2).box(.03, .03, .035, K.cyan, .115, .625, -.04, null, 3.2);
@@ -155,6 +157,19 @@ const MODEL = {
     for (let i = 0; i < 4; i++) m.box(.14, .14, .03, 0x1b1a22, -1.2 + i * .2, 1.25, .36); return m; },
 };
 const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne: 1.3, labo: 1.3, tourelle: .8 };
+// Corps professionnels des combattants, avec les signes de chaque faction : crête, masque aux yeux bleus, tatouages de métal, costume.
+function man(fac, tc) {
+  if (!window.LZA || window.LZA.off || !window.LZA['m_' + fac]) return manOld(fac, tc);
+  const m = new Mesher(), robe = 0x2c3350;
+  // corps élargis exprès : à l'échelle d'un jeu de stratégie, des proportions réalistes seraient illisibles
+  if (fac === 'crazy') m.raw('m_crazy', n => /^Red/.test(n) ? [tc, 1.6] : n === 'Black' ? 0x3a3446 : null, [1.5, 1, 1.5], .13).cyl(0, .05, .14, 5, K.light, -.02, .8, .25).cyl(0, .05, .14, 5, K.light, -.02, .8, -.25).box(.1, .04, .54, K.dark, -.02, .725, 0)
+    .cyl(0, .05, .2, 4, tc, .07, 1, 0, [0, 0, -.35], 2).cyl(0, .055, .24, 4, tc, -.01, 1.03, 0, null, 2).cyl(0, .055, .22, 4, tc, -.09, 1.01, 0, [0, 0, .4], 2).cyl(0, .05, .18, 4, tc, -.16, .95, 0, [0, 0, .8], 2);
+  else if (fac === 'tough') m.raw('m_tough', n => n === 'Red_Dark' ? tc : n === 'Hair' ? K.dark : null, [1.8, .98, 1.8], .2).box(.22, .03, .5, K.light, .07, .67, 0, null, 1.5).box(.21, .03, .46, K.light, .07, .58, 0, null, 1.5).box(.13, .035, .13, K.light, .05, .67, .36, null, 1.5).box(.13, .035, .13, K.light, .05, .67, -.36, null, 1.5);
+  else if (fac === 'priest') m.raw('m_priest', n => n === 'Visor' ? [K.cyan, 3] : n === 'Swat' ? 0x5868a8 : n === 'Skin' ? K.light : 0x3a4470, [1.5, .95, 1.5], .15).cyl(.19, .31, .46, 9, 0x3a4470, 0, .23, 0).cyl(.32, .32, .035, 9, tc, 0, .03, 0, null, 1.6).box(.04, .4, .12, tc, .23, .27, 0, null, 1.5)
+    .box(.03, .16, .17, K.light, .045, .875, 0).box(.02, .035, .05, K.cyan, .065, .895, .045, null, 3.2).box(.02, .035, .05, K.cyan, .065, .895, -.045, null, 3.2);
+  else m.raw('m_yakuza', n => n === 'Tie' ? [tc, 2.2] : n === 'Hair' ? 0x0e0c12 : n === 'Suit' ? 0x2c3444 : null, [1.5, .95, 1.5], .15).box(.03, .035, .19, 0x0e0c12, .09, .885, 0).box(.09, .045, .1, tc, .2, .7, .245, null, 2).box(.09, .045, .1, tc, .18, .6, -.23, null, 2).box(.02, .2, .05, tc, .1, .62, 0, null, 2);
+  m.sh = [.08, .29, .07]; return m;
+}
 // Modèles professionnels (assets.js, packs Quaternius en CC0) quand ils sont chargés ; sinon les formes maison ci-dessus restent en place.
 if (window.LZA) {
   const dim = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();

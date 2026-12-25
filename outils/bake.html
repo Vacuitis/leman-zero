@@ -9,6 +9,7 @@ const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength
 window.bake = it => new Promise((ok, ko) => L.load('glb/' + it.f, o => { try {
   const m = o.scene;
   if (it.arms) m.traverse(c => { if (c.isBone && /^UpperArm/.test(c.name)) c.rotation.z += /L$/.test(c.name) ? -it.arms : it.arms; });
+  if (it.pose) m.traverse(c => { if (c.isBone) for (const k in it.pose) if (new RegExp(k).test(c.name)) { c.rotation.x += it.pose[k][0]; c.rotation.y += it.pose[k][1]; c.rotation.z += it.pose[k][2]; } });
   if (it.a) { const cl = o.animations.find(a => a.name.endsWith(it.a)) || o.animations.find(a => a.name.includes(it.a)); if (!cl) throw new Error('anim ' + it.a + ' / ' + o.animations.map(a => a.name)); const mx = new THREE.AnimationMixer(m); mx.clipAction(cl).play(); mx.setTime(it.t ?? 0); }
   m.rotation.y = Math.PI / 2 + (it.yaw || 0); m.updateMatrixWorld(true);
   const tris = [], v = new THREE.Vector3(), mats = {};
@@ -25,7 +26,8 @@ window.bake = it => new Promise((ok, ko) => L.load('glb/' + it.f, o => { try {
   for (const t of tris) { const id = []; for (let k = 0; k < 3; k++) { const p = [0, 1, 2].map(a => t[1 + k * 3 + a] + off[a]), h = p.map(x => Math.round(x * C)).join(','); let i = vmap.get(h); if (i === undefined) { i = acc.length; vmap.set(h, i); acc.push([0, 0, 0, 0]); } const A = acc[i]; A[0] += p[0]; A[1] += p[1]; A[2] += p[2]; A[3]++; id.push(i); } if (id[0] !== id[1] && id[1] !== id[2] && id[0] !== id[2]) { const sk = id.slice().sort((x, y) => x - y).join(','); if (!seen.has(sk)) { seen.add(sk); by[t[0]].push(...id); } } }
   for (const A of acc) V.push(Math.round(A[0] / A[3] * Q), Math.max(0, Math.round(A[1] / A[3] * Q)), Math.round(A[2] / A[3] * Q));
   const nv = V.length / 3, Idx = [], G = []; for (const k of keys) { if (!by[k].length) continue; G.push([mats[k].name, mats[k].col, mats[k].em ? 1 : 0, by[k].length / 3]); Idx.push(...by[k]); }
-  ok({ k: s / Q, nv, nt: Idx.length / 3, g: G, v: b64(new Int16Array(V)), i: b64(nv > 65535 ? new Uint32Array(Idx) : new Uint16Array(Idx)), size: ext.map(e => +(e * s).toFixed(2)) });
+  const at = {}; if (it.at) m.traverse(c => { if (c.isBone && it.at.includes(c.name)) { const p = c.getWorldPosition(new THREE.Vector3()); at[c.name] = [(p.x + off[0]) * s, (p.y + off[1]) * s, (p.z + off[2]) * s].map(x => +x.toFixed(3)); } });
+  ok({ at, k: s / Q, nv, nt: Idx.length / 3, g: G, v: b64(new Int16Array(V)), i: b64(nv > 65535 ? new Uint32Array(Idx) : new Uint16Array(Idx)), size: ext.map(e => +(e * s).toFixed(2)) });
 } catch (e) { ko(e); } }, undefined, e => ko(new Error(it.f + ' ' + e))));
 document.title = 'ready';
 </script></body></html>
