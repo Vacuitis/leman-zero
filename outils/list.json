@@ -914,5 +914,65 @@
 },
 "pivot": "^Hips$",
 "grid": 64
+},
+{
+"n": "b_base",
+"f": "ultimate_space_pack/Base_Large-transformed.glb",
+"len": 1
+},
+{
+"n": "b_L",
+"f": "ultimate_space_pack/Building_L-transformed.glb",
+"len": 1
+},
+{
+"n": "b_dome",
+"f": "ultimate_space_pack/GeodesicDome-transformed.glb",
+"len": 1
+},
+{
+"n": "b_cyl",
+"f": "ultimate_space_pack/House_Cylinder-transformed.glb",
+"len": 1
+},
+{
+"n": "b_long",
+"f": "ultimate_space_pack/House_Long-transformed.glb",
+"len": 1
+},
+{
+"n": "b_single",
+"f": "ultimate_space_pack/House_Single-transformed.glb",
+"len": 1
+},
+{
+"n": "b_sup",
+"f": "ultimate_space_pack/House_Single_Support-transformed.glb",
+"len": 1
+},
+{
+"n": "b_solar",
+"f": "ultimate_space_pack/SolarPanel_Ground-transformed.glb",
+"len": 1
+},
+{
+"n": "b_ant",
+"f": "ultimate_space_pack/Roof_Antenna-transformed.glb",
+"len": 1
+},
+{
+"n": "b_radar",
+"f": "ultimate_space_pack/Roof_Radar-transformed.glb",
+"len": 1
+},
+{
+"n": "b_vent",
+"f": "ultimate_space_pack/Roof_VentL-transformed.glb",
+"len": 1
+},
+{
+"n": "b_conn",
+"f": "ultimate_space_pack/Connector-transformed.glb",
+"len": 1
 }
 ]

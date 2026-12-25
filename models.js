@@ -200,6 +200,20 @@ if (window.LZA) {
     tourelle: tc => new Mesher().raw('tdouble', team(tc, /^Orange$/, { Orange: [tc, 1.8] }), .96), tourelle_t: tc => new Mesher().raw('tdouble_t', null, .96).box(.2, .03, .26, tc, -.08, .5, 0, null, 1.6),
     frelon: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
     drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84) };
+  // bâtiments : modules de base spatiale arrondis, habillés aux couleurs de la faction
+  const skin = (tc, glass) => (nm, hex) => hex === '#acacac' ? 0xd9d2cc : hex === '#747474' ? (glass || 0x8d879c) : hex === '#646464' ? tc : hex === '#f4f4f4' ? [0x2f6fe0, 1.3] : hex === '#343434' ? [K.win, 2.2] : null;
+  const pad = (r, n) => new Mesher().cyl(r, r + .06, .1, n || 20, 0x4b4456, 0, .05, 0);
+  Object.assign(pro, {
+    noyau: (tc, lv) => { const m = pad(1.44).raw('b_base', skin(tc), 2.72, 0, .08, 0).cyl(1.39, 1.39, .05, 24, tc, 0, .13, 0, null, 2).sph(.5, K.lumen, 0, 1.42, 0, 1.7);
+      if (lv >= 2) m.raw('b_radar', skin(tc), .62, .95, .82, -.75, .6).raw('b_solar', skin(tc), .8, -1.0, .78, .78, 2.4).cyl(.5, .5, .05, 16, tc, 0, 1.66, 0, null, 2.4);
+      if (lv >= 3) m.raw('b_ant', skin(tc), .42, 0, 1.6, 0).sph(.16, K.lumen, 0, 2.66, 0, 3).add(new THREE.TorusGeometry(.72, .035, 6, 28), K.lumen, 0, 1.95, 0, [H, 0, 0], 2.8);
+      return m; },
+    reacteur: tc => pad(.95).raw('b_dome', skin(tc, 0x46e0f0), 1.72, 0, .08, 0).sph(.46, K.cyan, 0, .42, 0, 2.2).cyl(.9, .9, .045, 20, tc, 0, .12, 0, null, 1.8),
+    raffinerie: tc => new Mesher().tbox(2.84, .1, 2.84, .93, 0x4b4456, 0, .05, 0).raw('b_cyl', skin(tc), 1.3, -.68, .08, -.62).raw('b_cyl', skin(tc), 1.3, .7, .08, -.62).raw('b_conn', skin(tc), .9, 0, .3, -.62, H).raw('b_long', skin(tc), 2.3, 0, .08, .78)
+      .cyl(.3, .3, .05, 12, K.lumen, -.68, 1.1, -.62, null, 2.6).cyl(.3, .3, .05, 12, K.lumen, .7, 1.1, -.62, null, 2.6).box(.5, .3, .5, K.lumen, 1.05, .25, .1, [0, .5, 0], 2.2).box(.3, .2, .3, K.lumen, .82, .2, .32, [0, .2, .3], 2.2),
+    caserne: tc => new Mesher().tbox(1.84, .1, 1.84, .93, 0x4b4456, 0, .05, 0).raw('b_sup', skin(tc), 1.5, 0, .08, 0).raw('b_single', skin(tc), 1.5, 0, .3, 0).box(.1, .42, .14, K.green, .78, 1.0, 0, null, 2.6).box(.1, .14, .42, K.green, .78, 1.0, 0, null, 2.6).box(.1, .04, 1.1, tc, 0, 1.79, 0, null, 2),
+    usine: tc => new Mesher().tbox(2.84, .1, 2.84, .93, 0x4b4456, 0, .05, 0).raw('b_L', skin(tc), 2.7, 0, .08, 0).raw('b_vent', skin(tc), .5, -.7, 1.3, -.7).raw('b_vent', skin(tc), .5, -.1, 1.3, -.7).box(.06, .5, .9, K.warn, 1.36, .5, .7, null, 2).box(2.2, .05, .12, K.warn, 0, .16, 1.38, null, 1.8),
+    labo: tc => new Mesher().tbox(1.84, .1, 1.84, .93, 0x4b4456, 0, .05, 0).raw('b_long', skin(tc), 1.75, 0, .08, .35).raw('b_radar', skin(tc), .7, -.35, .08, -.5, 2.2).sph(.2, K.cyan, .5, .5, -.55, 2.6).cyl(.03, .03, .5, 6, K.light, .5, .25, -.55).box(1.2, .05, .1, tc, 0, 1.02, .35, null, 1.8) });
   for (const k in pro) { const old = MODEL[k]; MODEL[k] = (tc, lv, fac) => window.LZA.off ? old(tc, lv, fac) : pro[k](tc, lv, fac); }
 }
 window.LZM = { crease, Mesher, MODEL, HEIGHT, K, H };
