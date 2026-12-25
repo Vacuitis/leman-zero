@@ -4,7 +4,7 @@
 const Z = window.Sim, T = Z.T;
 const TEAM = { crazy: 0x8fe000, priest: 0x2f8bff, tough: 0xff8a1f, yakuza: 0xf0243e };
 const CSS = { crazy: '#a6f02a', priest: '#4b9dff', tough: '#ff9a3d', yakuza: '#ff4d63' };
-const { MODEL, HEIGHT, K } = window.LZM;
+const { MODEL, HEIGHT, K, crease } = window.LZM;
 const PITCH = 0.96, FOV = 32;
 
 /* ---------- scène ---------- */
@@ -40,7 +40,13 @@ function init(glCanvas, fxCanvas) {
   glow.frustumCulled = false; glow.renderOrder = 2; glow.setColorAt(0, new THREE.Color()); scene.add(glow);
   scorch = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: disc([[0, 'rgba(6,4,10,.85)'], [.5, 'rgba(10,6,14,.55)'], [1, 'rgba(10,6,14,0)']]), transparent: true, depthWrite: false }), 80);
   scorch.frustumCulled = false; scorch.renderOrder = 1; scorch.count = 0; scene.add(scorch);
-  mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, metalness: .3 });
+  { // reflets : un ciel de crépuscule simplifié sert d'environnement
+    const env = new THREE.Scene(), sky = new THREE.Mesh(new THREE.SphereGeometry(20, 16, 8), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })), P = sky.geometry.attributes.position, col = [], c = new THREE.Color();
+    for (let i = 0; i < P.count; i++) { const t = P.getY(i) / 20; c.set(t > .25 ? 0x5a4a9a : t > -.05 ? 0xffa066 : 0x2a1c30).multiplyScalar(t > -.05 && t <= .25 ? 2.2 : 1); col.push(c.r, c.g, c.b); }
+    sky.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); env.add(sky);
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .04).texture; pm.dispose();
+  }
   instMat = mat;
   const gm = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]), 3, 1); gm.minFilter = gm.magFilter = THREE.NearestFilter; gm.needsUpdate = true;
   matT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }); mat.userData.unit = matT.userData.unit = 1;
@@ -87,18 +93,23 @@ function load(state, side) {
   const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ground = quad(0, tex); ground.receiveShadow = true; world.add(ground); groundM = ground.material;
   // rochers
   const rocks = []; for (let i = 0; i < N * N; i++) if (S.ter[i] === 1) rocks.push(i);
-  const rm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.78, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks.length), col = new THREE.Color();
+  const rm = new THREE.InstancedMesh(rockGeo(), new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 }), rocks.length), col = new THREE.Color();
   rocks.forEach((i, j) => { const x = i % N, y = i / N | 0, h = hash(x, y), h2 = hash(y, x); dummy.position.set(x + .5 + (h - .5) * .3, .12, y + .5 + (h2 - .5) * .3); dummy.rotation.set(h * 3, h2 * 6, h * 2); dummy.scale.set(1, .7 + h2 * .9, 1); dummy.updateMatrix(); rm.setMatrixAt(j, dummy.matrix); rm.setColorAt(j, col.setHSL(.7 + h * .05, .12, .3 + h2 * .16)); });
   rm.castShadow = rm.receiveShadow = true; world.add(rm); rockM = rm.material; setStyle(style);
   for (const p of S.props) { const m = new THREE.Mesh(geo.bateau || (geo.bateau = MODEL.bateau().build()), unitMat()); m.position.set(p.x, -.05, p.y); m.rotation.set(.12, -p.a, .1); m.castShadow = m.receiveShadow = true; world.add(m); }
   // cristaux de lumen
-  crIdx = S.crl.slice(); crystals = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.3), new THREE.MeshLambertMaterial({ color: K.lumen, emissive: K.lumen, emissiveIntensity: .55, flatShading: true }), crIdx.length * 2); crystals.frustumCulled = false; world.add(crystals); syncCrystals();
+  crIdx = S.crl.slice(); crystals = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.3), new THREE.MeshStandardMaterial({ color: K.lumen, emissive: K.lumen, emissiveIntensity: .7, roughness: .15, metalness: .1, flatShading: true }), crIdx.length * 2); crystals.frustumCulled = false; world.add(crystals); syncCrystals();
   // brouillard de guerre
   fogData = new Uint8Array(N * N * 4); fogCur = new Float32Array(N * N).fill(me < 0 ? 0 : 245); fogTex = new THREE.DataTexture(fogData, N, N); fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter;
   const fq = quad(.04, fogTex, { transparent: true, depthTest: false, depthWrite: false }); fq.renderOrder = 10; world.add(fq);
   // carte réduite
   miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = N; const mc = miniBase.getContext('2d'), mi = mc.createImageData(N, N);
   for (let i = 0; i < N * N; i++) { const t = S.ter[i], q = t === 1 ? [36, 33, 52] : t === 2 ? [30, 170, 170] : t === 3 ? [110, 64, 48] : [78, 72, 100]; mi.data.set([q[0], q[1], q[2], 255], i * 4); } mc.putImageData(mi, 0, 0);
+}
+function rockGeo() { // bloc arrondi et bosselé
+  const g = new THREE.IcosahedronGeometry(.8, 1), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + .22 * Math.sin(x * 5.1 + y * 3.3) * Math.cos(z * 4.7 + x * 2.1) + .1 * Math.sin(y * 9 + z * 7); P.setXYZ(i, x * k, y * k, z * k); }
+  return crease(g, 70);
 }
 function syncCrystals() {
   const N = S.N;
@@ -275,5 +286,5 @@ function setStyle(k) {
   scene.traverse(o => { if (o.material && o.material.userData.unit) o.material = unitMat(); });
 }
 function setQuality(q) { quality = q; renderer.shadowMap.enabled = q > 0; sun.castShadow = q > 0; dpr = Math.min(window.devicePixelRatio || 1, q > 0 ? 2 : 1.25); resize(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
-window.View = { setStyle, STYLES, setQuality, init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
+window.View = { info: () => renderer.info.render, setStyle, STYLES, setQuality, init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
 })();

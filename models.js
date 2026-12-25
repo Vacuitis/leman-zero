@@ -4,20 +4,40 @@
 const K = { dark: 0x24212c, steel: 0x7b8090, light: 0xc9cdd8, conc: 0x9a9288, rust: 0x8c5138, cyan: 0x66f6ff, lumen: 0xff4fd8, warn: 0xffb52e, glass: 0x2b4a68, green: 0x7dffb0, red: 0xff4030, skin: 0xd9b59a, win: 0xffd27a, tire: 0x17151c };
 const H = Math.PI / 2;
 
+// Normales lissées : les faces voisines de moins de `deg` degrés se fondent, pondérées par leur surface.
+function crease(g, deg) {
+  const P = g.attributes.position.array, n = P.length / 9, F = new Float32Array(n * 4), map = new Map(), cs = Math.cos(deg * Math.PI / 180), key = i => Math.round(P[i] * 2e3) + '_' + Math.round(P[i + 1] * 2e3) + '_' + Math.round(P[i + 2] * 2e3);
+  for (let f = 0; f < n; f++) { const i = f * 9, ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; F[f * 4] = x / l; F[f * 4 + 1] = y / l; F[f * 4 + 2] = z / l; F[f * 4 + 3] = l;
+    for (let v = 0; v < 3; v++) { const k = key(i + v * 3); let a = map.get(k); if (!a) map.set(k, a = []); a.push(f); } }
+  const N = new Float32Array(P.length);
+  for (let f = 0; f < n; f++) for (let v = 0; v < 3; v++) { let x = 0, y = 0, z = 0; for (const o of map.get(key(f * 9 + v * 3))) if (F[o * 4] * F[f * 4] + F[o * 4 + 1] * F[f * 4 + 1] + F[o * 4 + 2] * F[f * 4 + 2] > cs) { const w = F[o * 4 + 3]; x += F[o * 4] * w; y += F[o * 4 + 1] * w; z += F[o * 4 + 2] * w; } const l = Math.hypot(x, y, z) || 1, j = f * 9 + v * 3; N[j] = x / l; N[j + 1] = y / l; N[j + 2] = z / l; }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g;
+}
+// Boîte aux arêtes adoucies (26 faces), éventuellement resserrée vers le haut.
+function softBox(w, h, d, top) {
+  const r = Math.min(.07, .28 * Math.min(w, h, d)), X = w / 2, Y = h / 2, Zz = d / 2, T = [], S = [-1, 1];
+  const vx = (a, b, c) => [a * X, b * (Y - r), c * (Zz - r)], vy = (a, b, c) => [a * (X - r), b * Y, c * (Zz - r)], vz = (a, b, c) => [a * (X - r), b * (Y - r), c * Zz];
+  const tri = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2]; const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; if (nx * (a[0] + b[0] + c[0]) + ny * (a[1] + b[1] + c[1]) + nz * (a[2] + b[2] + c[2]) < 0) T.push(...a, ...c, ...b); else T.push(...a, ...b, ...c); };
+  const quad = (a, b, c, e) => { tri(a, b, c); tri(a, c, e); };
+  for (const s of S) { quad(vx(s, -1, -1), vx(s, 1, -1), vx(s, 1, 1), vx(s, -1, 1)); quad(vy(-1, s, -1), vy(1, s, -1), vy(1, s, 1), vy(-1, s, 1)); quad(vz(-1, -1, s), vz(1, -1, s), vz(1, 1, s), vz(-1, 1, s)); }
+  for (const a of S) for (const b of S) { quad(vx(a, b, -1), vx(a, b, 1), vy(a, b, 1), vy(a, b, -1)); quad(vx(a, -1, b), vx(a, 1, b), vz(a, 1, b), vz(a, -1, b)); quad(vy(-1, a, b), vy(1, a, b), vz(1, a, b), vz(-1, a, b)); for (const c of S) tri(vx(a, b, c), vy(a, b, c), vz(a, b, c)); }
+  if (top !== undefined && top !== 1) for (let i = 0; i < T.length; i += 3) { const k = 1 + (top - 1) * (T[i + 1] / h + .5); T[i] *= k; T[i + 2] *= k; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(T.slice(), 3)); return g;
+}
 class Mesher {
   constructor() { this.p = []; this.n = []; this.c = []; this.g = []; this.k = 0; }
   add(g, col, x, y, z, rot, glow) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(1, 1, 1));
-    if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m);
+    if (g.index) g = g.toNonIndexed(); crease(g, 52); g.applyMatrix4(m);
     const P = g.attributes.position.array, Nn = g.attributes.normal.array, c = new THREE.Color(col), k = (glow || 1) * (glow ? 1 : .94 + ((this.k++ * 7) % 5) * .03); // légère variation de teinte par pièce
     for (let i = 0; i < P.length; i += 3) { this.p.push(P[i], P[i + 1], P[i + 2]); this.n.push(Nn[i], Nn[i + 1], Nn[i + 2]); this.c.push(c.r * k, c.g * k, c.b * k); this.g.push(glow > 1 ? 1 : 0); }
     return this;
   }
-  box(w, h, d, col, x, y, z, rot, glow) { return this.add(new THREE.BoxGeometry(w, h, d), col, x, y, z, rot, glow); }
+  box(w, h, d, col, x, y, z, rot, glow) { return w * h * d ? this.add(softBox(w, h, d), col, x, y, z, rot, glow) : this; }
   // boîte aux flancs inclinés : le dessus fait `top` fois la base
-  tbox(w, h, d, top, col, x, y, z, rot, glow) { return this.add(new THREE.CylinderGeometry(.7071 * top, .7071, h, 4).rotateY(Math.PI / 4).scale(w, 1, d), col, x, y, z, rot, glow); }
-  cyl(rt, rb, h, seg, col, x, y, z, rot, glow) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, rot, glow); }
-  sph(r, col, x, y, z, glow, det) { return this.add(new THREE.IcosahedronGeometry(r, det || 0), col, x, y, z, null, glow); }
+  tbox(w, h, d, top, col, x, y, z, rot, glow) { return this.add(softBox(w, h, d, top), col, x, y, z, rot, glow); }
+  cyl(rt, rb, h, seg, col, x, y, z, rot, glow) { const r = Math.max(rt, rb); if (seg > 5) seg = Math.max(seg, r > .3 ? 22 : r > .09 ? 14 : 9); return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, rot, glow); }
+  sph(r, col, x, y, z, glow, det) { return this.add(new THREE.IcosahedronGeometry(r, r > .2 ? 3 : 2), col, x, y, z, null, glow); }
   dome(r, col, x, y, z, glow) { return this.add(new THREE.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, H), col, x, y, z, null, glow); }
   scale(k) { for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
   build() {
@@ -124,5 +144,5 @@ const MODEL = {
     for (let i = 0; i < 4; i++) m.box(.14, .14, .03, 0x1b1a22, -1.2 + i * .2, 1.25, .36); return m; },
 };
 const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne: 1.3, labo: 1.3, tourelle: .8 };
-window.LZM = { Mesher, MODEL, HEIGHT, K, H };
+window.LZM = { crease, Mesher, MODEL, HEIGHT, K, H };
 })();
