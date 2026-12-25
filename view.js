@@ -80,6 +80,14 @@ const MODEL = {
 const HEIGHT = { noyau: 2.4, usine: 1.7, raffinerie: 1.5, reacteur: 1.3, caserne: 1.2, labo: 1.3, tourelle: .8 };
 
 /* ---------- scène ---------- */
+let hemi, groundM, rockM, matT, style = 'neon', sunOff = [-34, 46, 22], glowK = 1;
+const STYLES = {
+  neon: { n: 'Néon de nuit', hemi: [0x6f86ff, 0x2a1440, .95], sun: [0xaec4ff, 1.35], off: [-30, 50, 18], bg: 0x05040c, exp: 1.3, tint: .5, glow: 2.6 },
+  dusk: { n: 'Crépuscule', hemi: [0xffc7a6, 0x3a2440, 1.15], sun: [0xff9a55, 3.1], off: [-52, 26, 16], bg: 0x1a0d1c, exp: 1.2, tint: 1, glow: 1.1 },
+  toon: { n: 'Bande dessinée', hemi: [0xffffff, 0x6a5a80, 1.5], sun: [0xffffff, 2.2], off: [-30, 48, 24], bg: 0x151022, exp: 1.05, tint: 1.25, glow: .8, toon: 1 },
+};
+let sun, glow, scorch, scorchN = 0, quality = 1;
+const gcol = new THREE.Color();
 let renderer, scene, camera, gl, fx, ctx, W = 1, Hh = 1, dpr = 1;
 let world = null, mat, instMat, S = null, me = 0;
 const cam = { x: 30, y: 30, d: 26 };
@@ -93,14 +101,25 @@ function init(glCanvas, fxCanvas) {
   renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x0d0a17);
   camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400);
-  scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x3a2b4a, 1.5));
-  const sun = new THREE.DirectionalLight(0xffd9c2, 2.1); sun.position.set(-4, 8, 5); scene.add(sun);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  hemi = new THREE.HemisphereLight(0x9fb0ff, 0x3a2440, 1.25); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xffe2c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; scene.add(sun); scene.add(sun.target);
+  // halos de lumière posés au sol et traces de brûlure
+  const disc = (stops) => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, col]) => g.addColorStop(o, col)); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); };
+  const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  glow = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: disc([[0, 'rgba(255,255,255,.75)'], [.35, 'rgba(255,255,255,.28)'], [1, 'rgba(255,255,255,0)']]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 500);
+  glow.frustumCulled = false; glow.renderOrder = 2; glow.setColorAt(0, new THREE.Color()); scene.add(glow);
+  scorch = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: disc([[0, 'rgba(6,4,10,.85)'], [.5, 'rgba(10,6,14,.55)'], [1, 'rgba(10,6,14,0)']]), transparent: true, depthWrite: false }), 80);
+  scorch.frustumCulled = false; scorch.renderOrder = 1; scorch.count = 0; scene.add(scorch);
   mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  instMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  instMat = mat;
+  const gm = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 255, 255, 255, 255]), 3, 1); gm.minFilter = gm.magFilter = THREE.NearestFilter; gm.needsUpdate = true;
+  matT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }); mat.userData.unit = matT.userData.unit = 1;
   resize();
 }
 function resize() {
-  const r = gl.parentElement.getBoundingClientRect(); W = Math.max(50, r.width | 0); Hh = Math.max(50, r.height | 0); dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = gl.parentElement.getBoundingClientRect(); W = Math.max(50, r.width | 0); Hh = Math.max(50, r.height | 0); dpr = Math.min(window.devicePixelRatio || 1, quality > 0 ? 2 : 1.25);
   renderer.setPixelRatio(dpr); renderer.setSize(W, Hh, false); camera.aspect = W / Hh; camera.updateProjectionMatrix();
   fx.width = W * dpr; fx.height = Hh * dpr;
 }
@@ -111,32 +130,47 @@ function load(state, side) {
   S = state; me = side;
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry && !Object.values(geo).includes(o.geometry)) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   for (const k in inst) { scene.remove(inst[k]); inst[k].dispose(); delete inst[k]; }
-  for (const m of bmesh.values()) scene.remove(m.g); bmesh.clear(); scr.clear(); seenB.clear(); effects.length = texts.length = pings.length = 0; lastFog = -1;
+  for (const m of bmesh.values()) scene.remove(m.g); bmesh.clear(); scr.clear(); seenB.clear(); effects.length = texts.length = pings.length = 0; lastFog = -1; scorch.count = scorchN = 0; anim.clear();
   world = new THREE.Group(); scene.add(world);
-  const N = S.N, px = Math.min(16, Math.floor(2048 / N)), cv = document.createElement('canvas'); cv.width = cv.height = N * px; const c = cv.getContext('2d');
-  // sol : vase craquelée, saumure, traces
-  c.fillStyle = '#4b4560'; c.fillRect(0, 0, N * px, N * px);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const t = S.ter[y * N + x], h = hash(x, y); c.fillStyle = t === 1 ? `hsl(252,14%,${20 + h * 5}%)` : t === 3 ? `hsl(18,30%,${24 + h * 6}%)` : `hsl(${258 + h * 8},${16 + h * 4}%,${31 + h * 2.5 + 2.5 * Math.sin(x * .23 + Math.sin(y * .31) * 2) + 2 * Math.sin(y * .19 + x * .07)}%)`; c.fillRect(x * px, y * px, px, px); }
-  c.strokeStyle = 'rgba(20,14,34,.5)'; c.lineWidth = 1;
-  for (let i = 0; i < N * N / 5; i++) { let x = hash(i, 7) * N * px, y = hash(i, 11) * N * px, a = hash(i, 3) * 6.3; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 4; j++) { a += (hash(i, j + 20) - .5) * 1.8; x += Math.cos(a) * px * .7; y += Math.sin(a) * px * .7; c.lineTo(x, y); } c.stroke(); }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (S.ter[y * N + x] === 2) { const g = c.createRadialGradient((x + .5) * px, (y + .5) * px, 0, (x + .5) * px, (y + .5) * px, px * 1.1); g.addColorStop(0, 'rgba(40,235,215,.95)'); g.addColorStop(.6, 'rgba(22,170,175,.75)'); g.addColorStop(1, 'rgba(22,150,170,0)'); c.fillStyle = g; c.fillRect((x - 1) * px, (y - 1) * px, px * 3, px * 3); }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (S.crm[y * N + x]) { const g = c.createRadialGradient((x + .5) * px, (y + .5) * px, 0, (x + .5) * px, (y + .5) * px, px * 1.3); g.addColorStop(0, 'rgba(255,79,216,.5)'); g.addColorStop(1, 'rgba(255,79,216,0)'); c.fillStyle = g; c.fillRect((x - 1) * px, (y - 1) * px, px * 3, px * 3); }
-  const quad = (y, tex, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, y, 0, N, y, 0, N, y, N, 0, y, N], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return new THREE.Mesh(g, new THREE.MeshBasicMaterial(Object.assign({ map: tex }, extra))); };
-  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; world.add(quad(0, tex));
+  const N = S.N, px = Math.min(16, Math.floor(1536 / N)), R = N * px, cv = document.createElement('canvas'); cv.width = cv.height = R; const c = cv.getContext('2d');
+  // sol peint point par point : vase, croûte de sel, saumure, gravier, rouille
+  const mask = f => { const a = new Float32Array(N * N), b = new Float32Array(N * N); for (let i = 0; i < N * N; i++) a[i] = f(i) ? 1 : 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0, n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v; if (X >= 0 && Y >= 0 && X < N && Y < N) { const w = u || v ? 1 : 2; t += a[Y * N + X] * w; n += w; } } b[y * N + x] = t / n; } return b; };
+  const mW = mask(i => S.ter[i] === 2), mR = mask(i => S.ter[i] === 1), mB = mask(i => S.ter[i] === 3), mC = mask(i => S.crm[i] > 0);
+  const tab = new Float32Array(65536); for (let i = 0; i < 65536; i++) tab[i] = hash(i & 255, (i >> 8) + (S.seed & 1023));
+  const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y); let u = x - ix, v = y - iy; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = tab[(ix & 255) | ((iy & 255) << 8)], b = tab[((ix + 1) & 255) | ((iy & 255) << 8)], d = tab[(ix & 255) | (((iy + 1) & 255) << 8)], e = tab[((ix + 1) & 255) | (((iy + 1) & 255) << 8)]; return a + (b - a) * u + (d - a) * v + (a - b - d + e) * u * v; };
+  const smp = (m, x, y) => { x = Z.clamp(x - .5, 0, N - 1.001); y = Z.clamp(y - .5, 0, N - 1.001); const ix = x | 0, iy = y | 0, u = x - ix, v = y - iy, i = iy * N + ix; return m[i] * (1 - u) * (1 - v) + m[i + 1] * u * (1 - v) + m[i + N] * (1 - u) * v + m[i + N + 1] * u * v; };
+  const im = c.createImageData(R, R), D = im.data;
+  for (let py = 0; py < R; py++) for (let qx = 0; qx < R; qx++) {
+    const x = qx / px, y = py / px, big = vn(x * .11, y * .11), mid = vn(x * .45 + 9, y * .45), fine = vn(x * 2.3, y * 2.3 + 5), grain = vn(x * 7, y * 7);
+    let l = .62 + big * .5 + mid * .22 + fine * .12 + grain * .07, cr = 92, cg = 80, cb = 122; // vase mauve
+    const salt = big * .7 + mid * .5; if (salt > .78) { const k = Math.min(1, (salt - .78) * 5); cr += 70 * k; cg += 72 * k; cb += 62 * k; } // croûte de sel
+    const ridge = Math.abs(vn(x * .9 + 31, y * .9) - .5) + Math.abs(vn(x * 2.1, y * 2.1 + 17) - .5) * .5; if (ridge < .035) l *= .55 + ridge * 9; // craquelures
+    l *= 1 - .1 * Math.sin((x + vn(x * .3, y * .3) * 6) * 2.6) * (big > .5 ? 1 : 0); // rides de sable
+    const r = smp(mR, x, y), b = smp(mB, x, y), w = smp(mW, x, y) + (mid - .5) * .25, cc = smp(mC, x, y);
+    if (r > .2) { const k = Math.min(1, (r - .2) * 2.2); cr += (58 - cr) * k; cg += (54 - cg) * k; cb += (82 - cb) * k; l *= 1 - .25 * k + grain * .3 * k; }
+    if (b > .2) { const k = Math.min(1, (b - .2) * 2); cr += (150 - cr) * k * .7; cg += (78 - cg) * k * .7; cb += (52 - cb) * k * .7; }
+    cr *= l; cg *= l; cb *= l;
+    if (w > .3) { if (w < .46) { const k = (w - .3) / .16; cr *= 1 - .5 * k; cg *= 1 - .4 * k; cb *= 1 - .35 * k; } else { const dp = Math.min(1, (w - .46) * 3), sh = vn(x * 3 + 50, y * 1.2) > .72 ? 40 : 0; cr = 30 - 18 * dp + sh + (w < .5 ? 120 : 0); cg = 200 - 70 * dp + sh + (w < .5 ? 50 : 0); cb = 190 - 50 * dp + sh + (w < .5 ? 60 : 0); } }
+    if (cc > .08) { const k = Math.min(1, cc * 1.6); cr += 190 * k; cg += 30 * k; cb += 150 * k; }
+    const o = (py * R + qx) * 4; D[o] = cr; D[o + 1] = cg; D[o + 2] = cb; D[o + 3] = 255;
+  }
+  c.putImageData(im, 0, 0);
+  const quad = (y, tex, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, y, 0, N, y, 0, N, y, N, 0, y, N], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return new THREE.Mesh(g, new (extra ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)(Object.assign({ map: tex }, extra))); };
+  const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ground = quad(0, tex); ground.receiveShadow = true; world.add(ground); groundM = ground.material;
   // rochers
   const rocks = []; for (let i = 0; i < N * N; i++) if (S.ter[i] === 1) rocks.push(i);
   const rm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.78, 0), new THREE.MeshLambertMaterial({ flatShading: true }), rocks.length), col = new THREE.Color();
   rocks.forEach((i, j) => { const x = i % N, y = i / N | 0, h = hash(x, y), h2 = hash(y, x); dummy.position.set(x + .5 + (h - .5) * .3, .12, y + .5 + (h2 - .5) * .3); dummy.rotation.set(h * 3, h2 * 6, h * 2); dummy.scale.set(1, .7 + h2 * .9, 1); dummy.updateMatrix(); rm.setMatrixAt(j, dummy.matrix); rm.setColorAt(j, col.setHSL(.7 + h * .05, .12, .3 + h2 * .16)); });
-  world.add(rm);
-  for (const p of S.props) { const m = new THREE.Mesh(geo.bateau || (geo.bateau = MODEL.bateau().build()), mat); m.position.set(p.x, -.05, p.y); m.rotation.set(.12, -p.a, .1); world.add(m); }
+  rm.castShadow = rm.receiveShadow = true; world.add(rm); rockM = rm.material; setStyle(style);
+  for (const p of S.props) { const m = new THREE.Mesh(geo.bateau || (geo.bateau = MODEL.bateau().build()), unitMat()); m.position.set(p.x, -.05, p.y); m.rotation.set(.12, -p.a, .1); m.castShadow = m.receiveShadow = true; world.add(m); }
   // cristaux de lumen
   crIdx = S.crl.slice(); crystals = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.3), new THREE.MeshLambertMaterial({ color: K.lumen, emissive: K.lumen, emissiveIntensity: .55, flatShading: true }), crIdx.length * 2); crystals.frustumCulled = false; world.add(crystals); syncCrystals();
   // brouillard de guerre
   fogData = new Uint8Array(N * N * 4); fogCur = new Float32Array(N * N).fill(me < 0 ? 0 : 245); fogTex = new THREE.DataTexture(fogData, N, N); fogTex.magFilter = fogTex.minFilter = THREE.LinearFilter;
   const fq = quad(.04, fogTex, { transparent: true, depthTest: false, depthWrite: false }); fq.renderOrder = 10; world.add(fq);
   // carte réduite
-  miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = N; const mc = miniBase.getContext('2d'), im = mc.createImageData(N, N);
-  for (let i = 0; i < N * N; i++) { const t = S.ter[i], q = t === 1 ? [36, 33, 52] : t === 2 ? [30, 170, 170] : t === 3 ? [110, 64, 48] : [78, 72, 100]; im.data.set([q[0], q[1], q[2], 255], i * 4); } mc.putImageData(im, 0, 0);
+  miniBase = document.createElement('canvas'); miniBase.width = miniBase.height = N; const mc = miniBase.getContext('2d'), mi = mc.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) { const t = S.ter[i], q = t === 1 ? [36, 33, 52] : t === 2 ? [30, 170, 170] : t === 3 ? [110, 64, 48] : [78, 72, 100]; mi.data.set([q[0], q[1], q[2], 255], i * 4); } mc.putImageData(mi, 0, 0);
 }
 function syncCrystals() {
   const N = S.N;
@@ -157,23 +191,26 @@ function setCam() {
   const N = S.N; cam.d = Z.clamp(cam.d, 11, Math.min(70, N * .9)); cam.x = Z.clamp(cam.x, 0, N); cam.y = Z.clamp(cam.y, 0, N);
   const sx = shake > 0 ? (Math.random() - .5) * shake : 0, sy = shake > 0 ? (Math.random() - .5) * shake : 0;
   camera.position.set(cam.x + sx, Math.sin(PITCH) * cam.d, cam.y + Math.cos(PITCH) * cam.d + sy); camera.lookAt(cam.x + sx, 0, cam.y + sy); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+  const R = cam.d * .95, sc = sun.shadow.camera; sun.target.position.set(cam.x, 0, cam.y - cam.d * .12); sun.position.set(cam.x + sunOff[0], sunOff[1], cam.y - cam.d * .12 + sunOff[2]); sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 5; sc.far = 140; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld();
 }
-function instance(k, fac) { const id = k + '|' + fac; if (!inst[id]) { const m = inst[id] = new THREE.InstancedMesh(geom(k, fac), instMat, Z.CAP + 20); m.frustumCulled = false; m.count = 0; scene.add(m); } return inst[id]; }
+function instance(k, fac) { const id = k + '|' + fac; if (!inst[id]) { const m = inst[id] = new THREE.InstancedMesh(geom(k, fac), unitMat(), Z.CAP + 20); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); } return inst[id]; }
+function halo(x, y, size, hex, k) { if (glow.count >= 500) return; dummy.position.set(x, .03, y); dummy.rotation.set(0, 0, 0); dummy.scale.set(size, 1, size); dummy.updateMatrix(); glow.setMatrixAt(glow.count, dummy.matrix); glow.setColorAt(glow.count++, gcol.set(hex).multiplyScalar(k * glowK)); }
 function put(k, fac, x, h, y, a, tilt) { const m = instance(k, fac); if (m.count >= Z.CAP + 20) return; dummy.position.set(x, h, y); dummy.rotation.set(0, -a, tilt || 0, 'YXZ'); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); m.setMatrixAt(m.count++, dummy.matrix); }
 
 /* ---------- une image ---------- */
 function frame(al, now, dt, ui) {
   if (!S) return; shake = Math.max(0, shake - dt * 1.2); setCam();
   if (S.tick % 10 === 0) syncCrystals(); syncFog(dt);
-  for (const k in inst) inst[k].count = 0;
+  for (const k in inst) inst[k].count = 0; glow.count = 0;
+  for (const k of S.strikes) halo(k.x, k.y, Z.ULT.r * (S.t > k.at ? 3.4 : 2.2), K.lumen, S.t > k.at ? 1.5 : .35 + .2 * Math.sin(now * 8));
   scr.clear(); const alive = new Set();
   for (const e of S.ents) {
     const d = T[e.t], fac = S.fac[e.s];
     if (d.b) {
       const vis = visible(e); if (vis) seenB.add(e.id); if (!seenB.has(e.id)) continue; alive.add(e.id);
       const lv = e.t === 'noyau' ? S.lv[e.s] : 0; let m = bmesh.get(e.id);
-      if (!m || m.lv !== lv) { if (m) scene.remove(m.g); const g = new THREE.Mesh(geom(e.t, fac, lv), mat); g.position.set(e.x, 0, e.y); if (e.t !== 'noyau' && e.t !== 'tourelle') g.rotation.y = 0; scene.add(g); m = { g, lv }; bmesh.set(e.id, m); }
-      m.g.scale.y = e.prog < 1 ? .12 + .88 * e.prog : 1;
+      if (!m || m.lv !== lv) { if (m) scene.remove(m.g); const g = new THREE.Mesh(geom(e.t, fac, lv), unitMat()); g.castShadow = g.receiveShadow = true; g.position.set(e.x, 0, e.y); if (e.t !== 'noyau' && e.t !== 'tourelle') g.rotation.y = 0; scene.add(g); m = { g, lv }; bmesh.set(e.id, m); }
+      m.g.scale.y = e.prog < 1 ? .12 + .88 * e.prog : 1; if (e.prog >= 1) halo(e.x, e.y, d.size * 2.3 + 1, TEAM[fac], e.t === 'noyau' ? .5 : .32);
       if (e.t === 'tourelle' && e.prog >= 1) put('tourelle_t', fac, e.x, 0, e.y, e.ta);
       if (vis) { const p = proj(e.x, 0, e.y); scr.set(e.id, { x: p[0], y: p[1], s: p[2], e }); }
       continue;
@@ -183,11 +220,11 @@ function frame(al, now, dt, ui) {
     const h = air ? 1.7 + Math.sin(now * 2 + e.id) * .08 : d.cls === 'h' || e.t === 'drone' ? .06 + Math.sin(now * 5 + e.id) * .02 : walk ? Math.abs(Math.sin(now * 11 + e.id)) * .07 : 0;
     const at = anim.get(e.id); if (at !== undefined) { const q = (now - at) / .28; if (q >= 1) anim.delete(e.id); else { const k = Math.sin(q * Math.PI); x += Math.cos(e.a) * k * .28; y += Math.sin(e.a) * k * .28; tilt = -k * .55; } }
     else if (air) tilt = Math.sin(now * 1.5 + e.id) * .06; else if (walk) tilt = Math.sin(now * 11 + e.id) * .08;
-    put(e.t, fac, x, h, y, e.a, tilt); if (e.t === 'char') put('char_t', fac, x, 0, y, e.ta);
+    put(e.t, fac, x, h, y, e.a, tilt); if (d.arm !== 'inf') halo(x, y, d.r * 4.5, e.t === 'flammeuse' ? K.warn : TEAM[fac], air ? .25 : .45); if (e.t === 'char') put('char_t', fac, x, 0, y, e.ta);
     const p = proj(x, h, y); scr.set(e.id, { x: p[0], y: p[1], s: p[2], e, wx: x, wy: y, h });
   }
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }
-  for (const k in inst) inst[k].instanceMatrix.needsUpdate = true;
+  for (const k in inst) inst[k].instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
   renderer.render(scene, camera);
   overlay(now, dt, ui);
 }
@@ -198,7 +235,7 @@ function event(e, now) {
   const N = S.N, seen = (x, y) => me < 0 || S.vis[me][Z.clamp(y | 0, 0, N - 1) * N + Z.clamp(x | 0, 0, N - 1)];
   if (e.k === 'shot') { if (!seen(e.x, e.y) && !seen(e.x2, e.y2)) return; if (MELEE[e.w] && e.id) anim.set(e.id, now); const d = Z.hyp(e.x2 - e.x, e.y2 - e.y), h1 = e.a1 || e.t === 'frelon' ? 1.7 : T[e.t].b ? .6 : .45, h2 = e.a2 ? 1.7 : e.b2 ? .5 : .3; effects.push({ k: 'shot', w: e.w, t0: now, dur: e.w === 'pla' ? .5 + d * .1 : e.w === 'mis' ? Math.max(.12, d * .09) : e.w === 'can' ? .14 : e.w === 'kin' || e.w === 'pist' ? .1 : e.w === 'flam' ? .38 : e.w === 'bolt' ? .16 : .22, x: e.x, y: e.y, h: h1, x2: e.x2, y2: e.y2, h2 }); }
   else if (e.k === 'boom') { if (seen(e.x, e.y)) effects.push({ k: 'boom', t0: now, dur: .45, x: e.x, y: e.y, h: e.a ? 1.7 : .2, r: e.r }); }
-  else if (e.k === 'die') { if (seen(e.x, e.y)) { effects.push({ k: 'boom', t0: now, dur: e.b ? .9 : .5, x: e.x, y: e.y, h: .3, r: Math.max(.5, e.z * .7), big: 1 }); if (e.b) shake = Math.max(shake, .25); } }
+  else if (e.k === 'die') { if (seen(e.x, e.y)) { effects.push({ k: 'boom', t0: now, dur: e.b ? .9 : .5, x: e.x, y: e.y, h: .3, r: Math.max(.5, e.z * .7), big: 1 }); if (e.b) shake = Math.max(shake, .25); } if (e.t !== 'frelon') { dummy.position.set(e.x, .025, e.y); dummy.rotation.set(0, 0, 0); const z = Math.max(1.2, e.z * 2.2); dummy.scale.set(z, 1, z); dummy.updateMatrix(); scorch.setMatrixAt(scorchN % 80, dummy.matrix); scorchN++; scorch.count = Math.min(80, scorchN); scorch.instanceMatrix.needsUpdate = true; } }
   else if (e.k === 'dig') { if (seen(e.x, e.y)) effects.push({ k: 'spark', t0: now, dur: .4, x: e.x + Math.random() * .4 - .2, y: e.y, h: .4, c: '#ff8be6' }); }
   else if (e.k === 'cash') { if (e.s === me) texts.push({ t0: now, x: e.x, y: e.y, s: '+' + e.v, c: '#ff8be6' }); }
   else if (e.k === 'emp') { effects.push({ k: 'ring', t0: now, dur: .9, x: e.x, y: e.y, r: 4.2, c: '120,220,255' }); }
@@ -302,5 +339,13 @@ function icons(fac) {
   return out;
 }
 
-window.View = { init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
+const unitMat = () => STYLES[style].toon ? matT : mat;
+function setStyle(k) {
+  if (!STYLES[k]) k = 'dusk'; style = k; const y = STYLES[k];
+  hemi.color.set(y.hemi[0]); hemi.groundColor.set(y.hemi[1]); hemi.intensity = y.hemi[2]; sun.color.set(y.sun[0]); sun.intensity = y.sun[1]; sunOff = y.off; glowK = y.glow;
+  scene.background.set(y.bg); renderer.toneMappingExposure = y.exp; if (groundM) groundM.color.setScalar(y.tint); if (rockM) rockM.color.setScalar(Math.min(1.1, y.tint * 1.1));
+  scene.traverse(o => { if (o.material && o.material.userData.unit) o.material = unitMat(); });
+}
+function setQuality(q) { quality = q; renderer.shadowMap.enabled = q > 0; sun.castShadow = q > 0; dpr = Math.min(window.devicePixelRatio || 1, q > 0 ? 2 : 1.25); resize(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+window.View = { setStyle, STYLES, setQuality, init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
 })();
