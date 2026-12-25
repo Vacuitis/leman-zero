@@ -4,7 +4,7 @@
 "f": "tank_pack/Tank3.glb",
 "len": 1.2,
 "yaw": 1.5708,
-"grid": 44,
+"grid": 90,
 "pivot": "^Tank_Turret",
 "skip": "Tank_(Gun|Turret)"
 },
@@ -13,7 +13,7 @@
 "f": "tank_pack/Tank3.glb",
 "len": 1.2,
 "yaw": 1.5708,
-"grid": 44,
+"grid": 90,
 "pivot": "^Tank_Turret",
 "only": "Tank_(Gun|Turret)"
 },
@@ -22,7 +22,7 @@
 "f": "tank_pack/Tank4.glb",
 "len": 1.2,
 "yaw": 1.5708,
-"grid": 44
+"grid": 90
 },
 {
 "n": "tdouble",
@@ -42,14 +42,13 @@
 "n": "flyer",
 "f": "cyberpunk_pack/Enemy_Flying_Gun.glb",
 "len": 1,
-"a": "Idle",
-"grid": 120
+"a": "Idle"
 },
 {
 "n": "rover2",
 "f": "ultimate_space_pack/Rover_2-transformed.glb",
 "len": 1,
-"grid": 44
+"grid": 90
 },
 {
 "n": "m_crazy",
@@ -73,7 +72,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30,
+"grid": 56,
 "at": [
 "HandR",
 "HandL",
@@ -118,7 +117,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_crazy_b",
@@ -157,7 +156,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_yakuza",
@@ -181,7 +180,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30,
+"grid": 56,
 "at": [
 "HandR",
 "HandL",
@@ -226,7 +225,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_yakuza_b",
@@ -265,7 +264,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_tough",
@@ -289,7 +288,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30,
+"grid": 56,
 "at": [
 "HandR",
 "HandL",
@@ -334,7 +333,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_tough_b",
@@ -373,7 +372,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_priest",
@@ -397,7 +396,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30,
+"grid": 56,
 "at": [
 "HandR",
 "HandL",
@@ -442,7 +441,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "m_priest_b",
@@ -481,7 +480,7 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 30
+"grid": 56
 },
 {
 "n": "x_crazy",
@@ -505,7 +504,6 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 64,
 "at": [
 "HandR",
 "HandL",
@@ -549,8 +547,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_crazy_b",
@@ -588,8 +585,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_priest",
@@ -613,7 +609,6 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 64,
 "at": [
 "HandR",
 "HandL",
@@ -657,8 +652,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_priest_b",
@@ -696,8 +690,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_tough",
@@ -721,7 +714,6 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 64,
 "at": [
 "HandR",
 "HandL",
@@ -765,8 +757,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_tough_b",
@@ -804,8 +795,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_yakuza",
@@ -829,7 +819,6 @@
 ]
 },
 "pivot": "^Hips$",
-"grid": 64,
 "at": [
 "HandR",
 "HandL",
@@ -873,8 +862,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "x_yakuza_b",
@@ -912,8 +900,7 @@
 0
 ]
 },
-"pivot": "^Hips$",
-"grid": 64
+"pivot": "^Hips$"
 },
 {
 "n": "b_base",
@@ -973,6 +960,41 @@
 {
 "n": "b_conn",
 "f": "ultimate_space_pack/Connector-transformed.glb",
+"len": 1
+},
+{
+"n": "d_box",
+"f": "cyberpunk_pack/Lootbox.glb",
+"len": 1
+},
+{
+"n": "d_ac",
+"f": "cyberpunk_pack/AC_Stacked.glb",
+"len": 1
+},
+{
+"n": "d_comp",
+"f": "cyberpunk_pack/Computer_Large.glb",
+"len": 1
+},
+{
+"n": "d_pipe",
+"f": "cyberpunk_pack/Pipe_Corner.glb",
+"len": 1
+},
+{
+"n": "d_dish",
+"f": "cyberpunk_pack/Antenna_2.glb",
+"len": 1
+},
+{
+"n": "d_lamp",
+"f": "cyberpunk_pack/Light_Street_2.glb",
+"len": 1
+},
+{
+"n": "d_sign",
+"f": "cyberpunk_pack/Sign_Corner_1.glb",
 "len": 1
 }
 ]

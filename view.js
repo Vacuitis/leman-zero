@@ -94,9 +94,19 @@ function load(state, side) {
   const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ground = quad(0, tex); ground.receiveShadow = true; world.add(ground); groundM = ground.material;
   // rochers
   const rocks = []; for (let i = 0; i < N * N; i++) if (S.ter[i] === 1) rocks.push(i);
-  const rm = new THREE.InstancedMesh(rockGeo(), new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 }), rocks.length), col = new THREE.Color();
-  rocks.forEach((i, j) => { const x = i % N, y = i / N | 0, h = hash(x, y), h2 = hash(y, x); dummy.position.set(x + .5 + (h - .5) * .3, .12, y + .5 + (h2 - .5) * .3); dummy.rotation.set(h * 3, h2 * 6, h * 2); dummy.scale.set(1, .7 + h2 * .9, 1); dummy.updateMatrix(); rm.setMatrixAt(j, dummy.matrix); rm.setColorAt(j, col.setHSL(.7 + h * .05, .12, .3 + h2 * .16)); });
-  rm.castShadow = rm.receiveShadow = true; world.add(rm); rockM = rm.material; setStyle(style);
+  const rmat = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 }), col = new THREE.Color(), deco = window.LZA && !LZA.off && LZA.d_box, pro = false; // rochers professionnels essayés puis écartés : deux fois plus lourds pour un gain à peine visible
+  // rochers : quatre formes professionnelles tirées au sort (ou le bloc maison en graphismes économes)
+  const rgeo = pro ? ['d_rock1', 'd_rock2', 'd_rock3', 'd_rock4'].map(n => geo[n] || (geo[n] = new LZM.Mesher().raw(n, () => 0xffffff, 1.25).build())) : [rockGeo()];
+  rgeo.forEach((g, v) => { const list = rocks.filter(i => !pro || (hash(i % N, (i / N | 0) + 7) * 4 | 0) === v); if (!list.length) return; const rm = new THREE.InstancedMesh(g, rmat, list.length);
+    list.forEach((i, j) => { const x = i % N, y = i / N | 0, h = hash(x, y), h2 = hash(y, x); dummy.position.set(x + .5 + (h - .5) * .3, pro ? -.08 : .12, y + .5 + (h2 - .5) * .3); dummy.rotation.set(pro ? 0 : h * 3, h2 * 6, pro ? 0 : h * 2); const k = pro ? .85 + h * .5 : 1; dummy.scale.set(k, pro ? .6 + h2 * .7 : .7 + h2 * .9, k); dummy.updateMatrix(); rm.setMatrixAt(j, dummy.matrix); rm.setColorAt(j, col.setHSL(.7 + h * .05, .12, .3 + h2 * .16)); });
+    rm.castShadow = rm.receiveShadow = true; world.add(rm); });
+  rockM = rmat; setStyle(style);
+  // décor des zones d'épaves (infranchissables) : caisses, climatiseurs, serveurs, tuyaux, paraboles, enseignes, lampadaires
+  if (deco) { const paint = (nm, hex) => nm === 'Orange' ? K.rust : nm === 'Texture_Signs' ? [K.lumen, 2.2] : nm === 'Screen' ? [K.cyan, 2.6] : nm === 'Light' ? [K.win, 3.2] : null, kinds = [['d_box', .8], ['d_ac', .62], ['d_comp', .6], ['d_pipe', .95], ['d_dish', .8], ['d_sign', .9], ['d_lamp', .75]];
+    const tiles = []; for (let i = 0; i < N * N; i++) if (S.ter[i] === 3 ? hash(i % N + 3, i / N | 0) < .75 : S.ter[i] === 1 && hash(i % N + 3, i / N | 0) < .06) tiles.push(i);
+    kinds.forEach(([n, sc], v) => { const list = tiles.filter(i => (hash((i / N | 0) + 11, i % N) * kinds.length | 0) === v); if (!list.length) return; const g = geo[n] || (geo[n] = new LZM.Mesher().raw(n, paint, sc).build()), dm = new THREE.InstancedMesh(g, unitMat(), list.length);
+      list.forEach((i, j) => { const x = i % N, y = i / N | 0, h = hash(x, y), h2 = hash(y, x); dummy.position.set(x + .5 + (h - .5) * .3, 0, y + .5 + (h2 - .5) * .3); dummy.rotation.set((h - .5) * (n === 'd_lamp' ? .1 : .3), h2 * 6.28, 0); dummy.scale.setScalar(.85 + h * .35); dummy.updateMatrix(); dm.setMatrixAt(j, dummy.matrix); });
+      dm.castShadow = dm.receiveShadow = true; world.add(dm); }); }
   for (const p of S.props) { const m = new THREE.Mesh(geo.bateau || (geo.bateau = MODEL.bateau().build()), unitMat()); m.position.set(p.x, -.05, p.y); m.rotation.set(.12, -p.a, .1); m.castShadow = m.receiveShadow = true; world.add(m); }
   // cristaux de lumen
   crIdx = S.crl.slice(); crystals = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.3), new THREE.MeshStandardMaterial({ color: K.lumen, emissive: K.lumen, emissiveIntensity: .7, roughness: .15, metalness: .1, flatShading: true }), crIdx.length * 2); crystals.frustumCulled = false; world.add(crystals); syncCrystals();
@@ -165,7 +175,7 @@ function frame(al, now, dt, ui) {
   }
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }
   for (const k in inst) inst[k].instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
-  renderer.render(scene, camera);
+  if (quality > 0 && bloomOK !== false) bloomRender(); else renderer.render(scene, camera);
   overlay(now, dt, ui);
 }
 
@@ -285,6 +295,28 @@ function setStyle(k) {
   hemi.color.set(y.hemi[0]); hemi.groundColor.set(y.hemi[1]); hemi.intensity = y.hemi[2]; sun.color.set(y.sun[0]); sun.intensity = y.sun[1]; sunOff = y.off; glowK = y.glow;
   scene.background.set(y.bg); renderer.toneMappingExposure = y.exp; if (groundM) groundM.color.setScalar(y.tint); if (rockM) rockM.color.setScalar(Math.min(1.1, y.tint * 1.1));
   scene.traverse(o => { if (o.material && o.material.userData.unit) o.material = unitMat(); });
+}
+/* ---------- lueurs néon : les zones très lumineuses débordent en halo ---------- */
+let bloomOK, bl = null;
+function bloomInit() {
+  const g = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !g.getExtension('EXT_color_buffer_float')) return bloomOK = false;
+  const w = Math.max(2, W * dpr | 0), h = Math.max(2, Hh * dpr | 0), rt = (x, y, o) => new THREE.WebGLRenderTarget(x, y, Object.assign({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, o));
+  const vs = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', mk = (fs, un) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: un, depthTest: false, depthWrite: false });
+  if (bl) for (const t of [bl.main, bl.a1, bl.b1, bl.a2, bl.b2]) t.dispose();
+  bl = { w, h, main: rt(w, h, { depthBuffer: true, samples: 4 }), a1: rt(w >> 1, h >> 1), b1: rt(w >> 1, h >> 1), a2: rt(w >> 3, h >> 3), b2: rt(w >> 3, h >> 3), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad: new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc: new THREE.Scene(),
+    bright: mk('uniform sampler2D t; varying vec2 u; void main() { vec3 c = texture2D(t, u).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(.95, 1.6, l), 1.); }', { t: { value: null } }),
+    blur: mk('uniform sampler2D t; uniform vec2 d; varying vec2 u; void main() { vec3 c = texture2D(t, u).rgb * .227; c += (texture2D(t, u + d * 1.385).rgb + texture2D(t, u - d * 1.385).rgb) * .316; c += (texture2D(t, u + d * 3.231).rgb + texture2D(t, u - d * 3.231).rgb) * .07; gl_FragColor = vec4(c, 1.); }', { t: { value: null }, d: { value: new THREE.Vector2() } }),
+    mix: mk('uniform sampler2D t, b1, b2; uniform float k; varying vec2 u; void main() { gl_FragColor = vec4(texture2D(t, u).rgb + (texture2D(b1, u).rgb * .55 + texture2D(b2, u).rgb * .75) * k, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', { t: { value: null }, b1: { value: null }, b2: { value: null }, k: { value: 1 } }) };
+  bl.quad.frustumCulled = false; bl.sc.add(bl.quad); return bloomOK = true;
+}
+function bloomRender() {
+  if (!bl || bl.w !== Math.max(2, W * dpr | 0) || bl.h !== Math.max(2, Hh * dpr | 0)) { if (!bloomInit()) return renderer.render(scene, camera); }
+  const pass = (m, to) => { bl.quad.material = m; renderer.setRenderTarget(to); renderer.render(bl.sc, bl.cam); };
+  renderer.setRenderTarget(bl.main); renderer.render(scene, camera);
+  bl.bright.uniforms.t.value = bl.main.texture; pass(bl.bright, bl.a1);
+  const blur = (from, to, x, y) => { bl.blur.uniforms.t.value = from.texture; bl.blur.uniforms.d.value.set(x / from.width, y / from.height); pass(bl.blur, to); };
+  blur(bl.a1, bl.b1, 1, 0); blur(bl.b1, bl.a1, 0, 1); blur(bl.a1, bl.a2, 2, 0); blur(bl.a2, bl.b2, 0, 1); blur(bl.b2, bl.a2, 1, 0); blur(bl.a2, bl.b2, 0, 1);
+  bl.mix.uniforms.t.value = bl.main.texture; bl.mix.uniforms.b1.value = bl.a1.texture; bl.mix.uniforms.b2.value = bl.b2.texture; bl.mix.uniforms.k.value = glowK; pass(bl.mix, null);
 }
 function setQuality(q) { quality = q; renderer.shadowMap.enabled = q > 0; sun.castShadow = q > 0; dpr = Math.min(window.devicePixelRatio || 1, q > 0 ? 2 : 1.25); resize(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
 window.View = { info: () => renderer.info.render, setStyle, STYLES, setQuality, init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
