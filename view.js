@@ -23,7 +23,7 @@ const cam = { x: 30, y: 30, d: 26 };
 const anim = new Map(), MELEE = { chain: 1, bat: 1, kat: 1, ham: 1 };
 const ships = new Map(), fire = new Map(), corpses = [], geo = {}, inst = {}, bmesh = new Map(), scr = new Map(), seenB = new Set(), effects = [], texts = [], pings = [];
 const dummy = new THREE.Object3D(), v3 = new THREE.Vector3(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-let fogTex, fogData, fogCur, miniBase, crystals, crIdx, lastFog = -1, shake = 0;
+let fogTex, fogData, fogCur, miniBase, crystals, crIdx, lastFog = -1, shake = 0, punch = 0;
 
 function init(glCanvas, fxCanvas) {
   gl = glCanvas; fx = fxCanvas; ctx = fx.getContext('2d');
@@ -91,7 +91,7 @@ function load(state, side) {
     const o = (py * R + qx) * 4; D[o] = cr; D[o + 1] = cg; D[o + 2] = cb; D[o + 3] = 255;
   }
   c.putImageData(im, 0, 0);
-  const quad = (y, tex, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, y, 0, N, y, 0, N, y, N, 0, y, N], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return new THREE.Mesh(g, new (extra ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)(Object.assign({ map: tex }, extra))); };
+  const quad = (y, tex, extra) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, y, 0, N, y, 0, N, y, N, 0, y, N], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); return new THREE.Mesh(g, new (extra ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)(Object.assign({ map: tex }, extra || { roughness: .92, metalness: 0 }))); };
   const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ground = quad(0, tex); ground.receiveShadow = true; world.add(ground); groundM = ground.material;
   // rochers
   const rocks = []; for (let i = 0; i < N * N; i++) if (S.ter[i] === 1) rocks.push(i);
@@ -141,7 +141,7 @@ function pickGround(sx, sy) { ray.setFromCamera({ x: sx / W * 2 - 1, y: 1 - sy /
 function setCam() {
   const N = S.N; cam.d = Z.clamp(cam.d, 11, Math.min(70, N * .9)); cam.x = Z.clamp(cam.x, 0, N); cam.y = Z.clamp(cam.y, 0, N);
   const sx = shake > 0 ? (Math.random() - .5) * shake : 0, sy = shake > 0 ? (Math.random() - .5) * shake : 0;
-  camera.position.set(cam.x + sx, Math.sin(PITCH) * cam.d, cam.y + Math.cos(PITCH) * cam.d + sy); camera.lookAt(cam.x + sx, 0, cam.y + sy); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+  const pd = cam.d * (1 - .14 * punch * punch); camera.position.set(cam.x + sx, Math.sin(PITCH) * pd, cam.y + Math.cos(PITCH) * pd + sy); camera.lookAt(cam.x + sx, 0, cam.y + sy); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const R = cam.d * .95, sc = sun.shadow.camera; sun.target.position.set(cam.x, 0, cam.y - cam.d * .12); sun.position.set(cam.x + sunOff[0], sunOff[1], cam.y - cam.d * .12 + sunOff[2]); sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 5; sc.far = 140; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld(); rim.target.position.copy(sun.target.position); rim.position.set(cam.x - sunOff[0], sunOff[1] * .55, cam.y - sunOff[2] - 14); rim.target.updateMatrixWorld();
 }
 function instance(k, fac) { const id = k + '|' + fac; if (!inst[id]) { const m = inst[id] = new THREE.InstancedMesh(geom(k, fac), unitMat(), Z.CAP + 20); m.frustumCulled = false; m.count = 0; m.castShadow = true; scene.add(m); } return inst[id]; }
@@ -150,7 +150,7 @@ function put(k, fac, x, h, y, a, tilt) { const m = instance(k, fac); if (m.count
 
 /* ---------- une image ---------- */
 function frame(al, now, dt, ui) {
-  if (!S) return; shake = Math.max(0, shake - dt * 1.2); setCam();
+  if (!S) return; shake = Math.max(0, shake - dt * 1.2); punch = Math.max(0, punch - dt * .7); setCam();
   if (S.tick % 10 === 0) syncCrystals(); syncFog(dt);
   for (const k in inst) inst[k].count = 0; glow.count = 0;
   // le Léviathan en volume : il arrive pendant le compte à rebours, se place au-dessus de la cible, puis repart
@@ -202,7 +202,7 @@ function event(e, now) {
   else if (e.k === 'hack') { if (seen(e.x, e.y) || seen(e.x2, e.y2)) effects.push({ k: 'hack', t0: now, dur: .25, x: e.x, y: e.y, h: .5, x2: e.x2, y2: e.y2, h2: e.a2 ? 1.7 : .4 }); }
   else if (e.k === 'conv') { if (seen(e.x, e.y)) effects.push({ k: 'ring', t0: now, dur: .7, x: e.x, y: e.y, r: 1.2, c: '125,255,176' }); }
   else if (e.k === 'place' || e.k === 'built') { if (e.s === me) effects.push({ k: 'ring', t0: now, dur: .6, x: e.x, y: e.y, r: 1.6, c: '255,255,255' }); }
-  else if (e.k === 'ult') { shake = 1.2; }
+  else if (e.k === 'ult') { shake = 1.6; punch = 1; }
   else if (e.k === 'order') effects.push({ k: 'ring', t0: now, dur: .45, x: e.x, y: e.y, r: .7, c: e.c || '255,255,255', inv: 1 });
 }
 function ping(x, y, c, now) { pings.push({ x, y, c, t0: now }); }
@@ -307,7 +307,7 @@ const unitMat = () => STYLES[style].toon ? matT : mat;
 function setStyle(k) {
   if (!STYLES[k]) k = 'dusk'; style = k; const y = STYLES[k];
   hemi.color.set(y.hemi[0]); hemi.groundColor.set(y.hemi[1]); hemi.intensity = y.hemi[2]; sun.color.set(y.sun[0]); sun.intensity = y.sun[1]; sunOff = y.off; glowK = y.glow; rim.intensity = y.rim ? y.rim[1] : 0; if (y.rim) rim.color.set(y.rim[0]);
-  scene.background.set(y.bg); renderer.toneMappingExposure = y.exp; if (groundM) { groundM.color.setScalar(y.tint); if (groundM.roughness !== undefined) { groundM.roughness = y.wet ? .32 : .92; groundM.metalness = y.wet ? .35 : 0; } } if (rockM) rockM.color.setScalar(Math.min(1.1, y.tint * 1.1));
+  scene.background.set(y.bg); renderer.toneMappingExposure = y.exp; if (groundM) { groundM.color.setScalar(y.tint); if (groundM.roughness !== undefined) { groundM.roughness = y.wet ? .5 : .92; groundM.metalness = y.wet ? .1 : 0; } } if (rockM) rockM.color.setScalar(Math.min(1.1, y.tint * 1.1));
   scene.traverse(o => { if (o.material && o.material.userData.unit) o.material = unitMat(); });
 }
 /* ---------- lueurs néon : les zones très lumineuses débordent en halo ---------- */

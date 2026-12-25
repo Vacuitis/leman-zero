@@ -232,6 +232,8 @@ $('alert').onclick = () => { if (alertAt) { V.cam.x = alertAt.x; V.cam.y = alert
 $('hint').onclick = () => { opt.hints = false; store.set(OPT, JSON.stringify(opt)); toast('Conseils masqués. Tu peux les réafficher depuis la pause.'); };
 $('bpause').onclick = () => setPause(true);
 $('pgo').onclick = () => setPause(false);
+$('pphoto').onclick = () => { setPause(false); $('hud').hidden = true; $('xphoto').hidden = false; };
+$('xphoto').onclick = () => { $('hud').hidden = false; $('xphoto').hidden = true; };
 $('psound').onclick = () => { opt.sound = !opt.sound; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('phint').onclick = () => { opt.hints = !opt.hints; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('pqual').onclick = () => { opt.quality = opt.quality ? 0 : 1; store.set(OPT, JSON.stringify(opt)); V.setQuality(opt.quality); pauseLabels(); };

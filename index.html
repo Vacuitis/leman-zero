@@ -89,7 +89,7 @@ th{color:var(--dim);font-weight:600;font-size:12.5px}
 </head>
 <body>
 <div id="game">
-  <canvas id="gl"></canvas><div id="vig"></div><canvas id="fx"></canvas>
+  <canvas id="gl"></canvas><div id="vig"></div><canvas id="fx"></canvas><button id="xphoto" hidden style="position:fixed;right:10px;top:10px;z-index:50;width:40px;height:40px;border-radius:20px;border:1px solid #fff5;background:#0008;color:#fff;font-size:18px">✕</button>
   <div id="hud" hidden>
     <div id="top">
       <span title="Lumen"><i class="gem"></i><b id="money">0</b></span>
@@ -145,6 +145,7 @@ th{color:var(--dim);font-weight:600;font-size:12.5px}
   <button id="phint" class="alt"></button>
   <button id="pstyle" class="alt"></button>
   <button id="pqual" class="alt"></button>
+  <button id="pphoto" class="alt">Mode photo (cache les menus)</button>
   <button id="pquit" class="alt">Abandonner la partie</button>
 </div></div>
 
