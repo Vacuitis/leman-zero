@@ -171,7 +171,7 @@ function frame(al, now, dt, ui) {
     if (d.b) {
       const vis = visible(e); if (vis) seenB.add(e.id); if (!seenB.has(e.id)) continue; alive.add(e.id);
       const lv = e.t === 'noyau' ? S.lv[e.s] : 0; let m = bmesh.get(e.id);
-      if (!m || m.lv !== lv) { if (m) scene.remove(m.g); const g = new THREE.Mesh(geom(e.t, fac, lv), unitMat()); g.castShadow = g.receiveShadow = true; g.position.set(e.x, 0, e.y); if (e.t !== 'noyau' && e.t !== 'tourelle') g.rotation.y = 0; scene.add(g); m = { g, lv }; bmesh.set(e.id, m); }
+      if (!m || m.lv !== lv || m.s !== e.s) { if (m) scene.remove(m.g); const g = new THREE.Mesh(geom(e.t, fac, lv), unitMat()); g.castShadow = g.receiveShadow = true; g.position.set(e.x, 0, e.y); if (e.t !== 'noyau' && e.t !== 'tourelle') g.rotation.y = 0; scene.add(g); m = { g, lv, s: e.s }; bmesh.set(e.id, m); }
       m.g.scale.y = e.prog < 1 ? .12 + .88 * e.prog : 1; if (e.prog >= 1) halo(e.x, e.y, d.size * 2.3 + 1, TEAM[fac], e.t === 'noyau' ? .5 : .32);
       if (e.t === 'tourelle' && e.prog >= 1) put('tourelle_t', fac, e.x, 0, e.y, e.ta);
       if (vis && quality > 0 && e.prog >= 1 && e.hp < e.mhp * .6 && effects.length < 260) { const k = 1 - e.hp / e.mhp, s = d.size * .35; if (Math.random() < dt * (2 + k * 9)) effects.push({ k: 'smoke', t0: now, dur: 1.6 + Math.random(), x: e.x + (Math.random() - .5) * s * 2, y: e.y + (Math.random() - .5) * s * 2, h: (HEIGHT[e.t] || 1) * .6, r: .35 + d.size * .12 }); if (k > .65 && Math.random() < dt * 7) effects.push({ k: 'flame', t0: now, dur: .5 + Math.random() * .3, x: e.x + (Math.random() - .5) * s * 2.4, y: e.y + (Math.random() - .5) * s * 2.4, h: (HEIGHT[e.t] || 1) * .45, r: .3 + d.size * .08 }); }

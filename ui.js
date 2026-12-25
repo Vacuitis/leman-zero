@@ -72,7 +72,7 @@ function drain() {
     if (e.k === 'shot') { if (near) snd(e.w); }
     else if (e.k === 'die') { if (near) snd(e.b ? 'bigboom' : 'boom'); if (e.b && e.s === ME) { alertMsg('Bâtiment perdu : ' + T[e.t].n, e.x, e.y); V.ping(e.x, e.y, '#ff5a4f', now); } }
     else if (e.k === 'hit') { if (e.s === ME && (e.b || S.map.get(e.id)?.t === 'drone') && S.t - lastAttack > 12 && !S.strikes.length) { lastAttack = S.t; alertMsg(e.b ? 'Ta base est attaquée' : 'Tes drones sont attaqués', e.x, e.y); V.ping(e.x, e.y, '#ff5a4f', now); snd('alert'); } }
-    else if (e.k === 'built') { if (e.s === ME) { snd('ok'); toast('Construction terminée : ' + T[e.t].n); } }
+    else if (e.k === 'built') { if (e.s === ME) { snd('ok'); toast((e.cap ? 'Bâtiment piraté : ' : 'Construction terminée : ') + T[e.t].n); } }
     else if (e.k === 'ready') { if (e.s === ME) snd('ui'); }
     else if (e.k === 'tech') { if (e.s === ME) { snd('ok'); toast(Z.RESEARCH[e.t].n + ' : recherche terminée'); } }
     else if (e.k === 'level') { if (e.s === ME) { snd('ok'); toast(e.l === 3 ? 'Noyau niveau 3 : le Léviathan est à tes ordres' : 'Noyau niveau 2'); } else if (e.l === 3) toast(facName(e.s) + ' peut appeler le Léviathan'); }

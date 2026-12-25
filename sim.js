@@ -16,7 +16,7 @@ const T = {
 
   drone:     { n: 'Drone récolteur', at: 'noyau', hp: 320, sp: 2.3, cost: 400, time: 12, sight: 5, arm: 'veh', r: 0.42, cls: 'g', d: 'Récolte le lumen tout seul. À protéger.' },
   // commando unique de chaque faction : un seul exemplaire à la fois
-  explo:     { n: 'Explorateur', at: 'noyau', uniq: 1, hp: 650, sp: 3.7, cost: 350, time: 14, sight: 12, arm: 'inf', r: 0.3, cls: 'h', w: 'pist', dmg: 9, cd: 0.3, range: 5.2, air: 1, run: 1, regen: 0.04, d: 'Commando unique : un seul à la fois. Très rapide, voit loin, traverse l’eau, tire en courant et se soigne seul hors combat. Idéal pour découvrir la carte.' },
+  explo:     { n: 'Explorateur', at: 'noyau', uniq: 1, hp: 650, sp: 3.7, cost: 350, time: 14, sight: 12, arm: 'inf', r: 0.3, cls: 'h', w: 'pist', dmg: 9, cd: 0.3, range: 5.2, air: 1, run: 1, regen: 0.04, d: 'Commando unique. Rapide, résistant, voit loin, se soigne seul. Pirate un bâtiment ennemi affaibli (sous 35 %) en restant 5 s à côté.' },
   // infanterie de base, propre à chaque faction
   chaineur:  { n: 'Enchaîné', at: 'caserne', hp: 115, sp: 2.7, cost: 70, time: 5, sight: 7, arm: 'inf', r: 0.24, cls: 'g', w: 'chain', dmg: 13, cd: 0.6, range: 1.0, d: 'Motard à crête qui fouette à la chaîne électrifiée. Rapide, redoutable au contact, ne touche pas les volants.' },
   acolyte:   { n: 'Acolyte', at: 'caserne', hp: 50, sp: 1.9, cost: 100, time: 5, sight: 8, arm: 'inf', r: 0.24, cls: 'g', w: 'bolt', dmg: 8, cd: 0.7, range: 5.6, air: 1, d: 'Mage masqué aux yeux bleus. Tire des éclairs de loin, fragile au contact.' },
@@ -547,6 +547,10 @@ function stepU(S, u) {
   const d = T[u.t], t = S.t, o = u.o; u.px = u.x; u.py = u.y; if (u.emp > t) return; if (u.cd > 0) u.cd -= DT;
   if (u.kl >= 3 && t - u.lh > 5 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.01 * DT);
   if (d.regen && t - u.lh > 4 && u.hp < u.mhp) u.hp = Math.min(u.mhp, u.hp + u.mhp * d.regen * DT);
+  if (d.uniq) { // l'Explorateur pirate un bâtiment ennemi affaibli (sous 35 %, hors Noyau) s'il reste 5 s à côté : le bâtiment change de camp
+    let tg = null; for (const e of S.ents) { const de = T[e.t]; if (de.b && e.s !== u.s && e.hp > 0 && e.prog >= 1 && e.t !== 'noyau' && e.hp < e.mhp * .35 && Math.abs(e.x - u.x) < de.size / 2 + 1.6 && Math.abs(e.y - u.y) < de.size / 2 + 1.6) { tg = e; break; } }
+    if (!tg) u.cap = 0; else { u.cap = (u.cap || 0) + DT; if ((S.tick & 3) === 0) S.ev.push({ k: 'hack', s: u.s, x: u.x, y: u.y, x2: tg.x, y2: tg.y, a2: 0, p: u.cap / 5 });
+      if (u.cap >= 5) { const old = tg.s; u.cap = 0; S.st[old].lost++; S.st[u.s].kill++; tg.s = u.s; tg.q = []; tg.tg = 0; tg.hp = Math.max(tg.hp, tg.mhp * .5); S.pw[old] = power(S, old); S.pw[u.s] = power(S, u.s); S.ev.push({ k: 'built', s: u.s, t: tg.t, x: tg.x, y: tg.y, cap: 1 }); } } }
   if (o.k === 'harvest') harvest(S, u);
   else if (d.w) {
     let e = u.tg && S.map.get(u.tg); if (e && (!canHit(u, e) || !sees(S, u.s, e))) e = null;
