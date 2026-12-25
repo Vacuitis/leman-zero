@@ -65,6 +65,7 @@ function load(state, side) {
   if (world) { scene.remove(world); world.traverse(o => { if (o.geometry && !Object.values(geo).includes(o.geometry)) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   for (const k in inst) { scene.remove(inst[k]); inst[k].dispose(); delete inst[k]; }
   for (const m of bmesh.values()) scene.remove(m.g); bmesh.clear(); scr.clear(); seenB.clear(); effects.length = texts.length = pings.length = 0; lastFog = -1; scorch.count = scorchN = 0; anim.clear();
+  if (window.LZA && !!LZA.off !== (quality < 1)) { LZA.off = quality < 1; for (const k in geo) { geo[k].dispose(); delete geo[k]; } } // graphismes « économes » : formes simples à la prochaine partie
   world = new THREE.Group(); scene.add(world);
   const N = S.N, px = Math.min(16, Math.floor(1536 / N)), R = N * px, cv = document.createElement('canvas'); cv.width = cv.height = R; const c = cv.getContext('2d');
   // sol peint point par point : vase, croûte de sel, saumure, gravier, rouille

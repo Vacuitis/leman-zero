@@ -40,6 +40,17 @@ class Mesher {
   sph(r, col, x, y, z, glow, det) { return this.add(new THREE.IcosahedronGeometry(r, r > .2 ? 3 : 2), col, x, y, z, null, glow); }
   dome(r, col, x, y, z, glow) { return this.add(new THREE.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, H), col, x, y, z, null, glow); }
   scale(k) { for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
+  // modèle professionnel précalculé (assets.js) : `paint(nom, teinte)` renvoie une couleur, ou [couleur, éclat]
+  raw(name, paint, s, x, y, z, yaw) {
+    const A = window.LZA && window.LZA[name]; if (!A) return this;
+    if (!A.V) { const dec = (b, T) => { const t = atob(b), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new T(u.buffer); }; A.V = dec(A.v, Int16Array); A.I = dec(A.i, A.V.length / 3 > 65535 ? Uint32Array : Uint16Array); }
+    const k = A.k * (s || 1), cs = Math.cos(yaw || 0), sn = Math.sin(yaw || 0), P = new Float32Array(A.I.length * 3);
+    for (let i = 0; i < A.I.length; i++) { const v = A.I[i] * 3, px = A.V[v] * k, pz = A.V[v + 2] * k; P[i * 3] = px * cs + pz * sn + (x || 0); P[i * 3 + 1] = A.V[v + 1] * k + (y || 0); P[i * 3 + 2] = pz * cs - px * sn + (z || 0); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); crease(g, 40); const Nn = g.attributes.normal.array, c = new THREE.Color(); let o = 0;
+    for (const [nm, hex, em, nt] of A.g) { let r = paint ? paint(nm, hex) : null, glow = em ? 2.2 : 0; if (Array.isArray(r)) { glow = r[1]; r = r[0]; } c.set(r == null ? hex : r); const m = glow || 1;
+      for (let i = o * 3; i < (o + nt) * 3; i++) { this.p.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); this.n.push(Nn[i * 3], Nn[i * 3 + 1], Nn[i * 3 + 2]); this.c.push(c.r * m, c.g * m, c.b * m); this.g.push(glow > 1 ? 1 : 0); } o += nt; }
+    return this;
+  }
   build() {
     let top = .01; for (let i = 1; i < this.p.length; i += 3) top = Math.max(top, this.p[i]);
     const c = this.c.slice(), lim = Math.min(top, 1.1); // les parties basses sont assombries, comme une ombre de contact
@@ -144,5 +155,16 @@ const MODEL = {
     for (let i = 0; i < 4; i++) m.box(.14, .14, .03, 0x1b1a22, -1.2 + i * .2, 1.25, .36); return m; },
 };
 const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne: 1.3, labo: 1.3, tourelle: .8 };
+// Modèles professionnels (assets.js, packs Quaternius en CC0) quand ils sont chargés ; sinon les formes maison ci-dessus restent en place.
+if (window.LZA) {
+  const dim = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
+  const team = (tc, re, extra) => (nm, hex) => extra && extra[nm] !== undefined ? extra[nm] : nm === 'Main_Dark' && re.test('Main') ? dim(tc, .55) : re.test(nm) || re.test(hex) ? tc : /^(Eye|Material)$/.test(nm) ? [K.red, 2.6] : null;
+  const pro = { char: tc => new Mesher().raw('tank3', team(tc, /^Main$/), .9), char_t: tc => new Mesher().raw('tank3_t', team(tc, /^Main$/), .9),
+    mortier: tc => new Mesher().raw('tank4', team(tc, /^Main(_Light)?$/), .88),
+    tourelle: tc => new Mesher().raw('tdouble', team(tc, /^Orange$/, { Orange: [tc, 1.8] }), .96), tourelle_t: tc => new Mesher().raw('tdouble_t', null, .96).box(.2, .03, .26, tc, -.08, .5, 0, null, 1.6),
+    frelon: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
+    drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84) };
+  for (const k in pro) { const old = MODEL[k]; MODEL[k] = (tc, lv, fac) => window.LZA.off ? old(tc, lv, fac) : pro[k](tc, lv, fac); }
+}
 window.LZM = { crease, Mesher, MODEL, HEIGHT, K, H };
 })();

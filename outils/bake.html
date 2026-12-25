@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><body>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+const L = new GLTFLoader(), D = new DRACOLoader(); D.setDecoderPath('./node_modules/three/examples/jsm/libs/draco/'); L.setDRACOLoader(D);
+const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+window.bake = it => new Promise((ok, ko) => L.load('glb/' + it.f, o => { try {
+  const m = o.scene;
+  if (it.arms) m.traverse(c => { if (c.isBone && /^UpperArm/.test(c.name)) c.rotation.z += /L$/.test(c.name) ? -it.arms : it.arms; });
+  if (it.a) { const cl = o.animations.find(a => a.name.endsWith(it.a)) || o.animations.find(a => a.name.includes(it.a)); if (!cl) throw new Error('anim ' + it.a + ' / ' + o.animations.map(a => a.name)); const mx = new THREE.AnimationMixer(m); mx.clipAction(cl).play(); mx.setTime(it.t ?? 0); }
+  m.rotation.y = Math.PI / 2 + (it.yaw || 0); m.updateMatrixWorld(true);
+  const tris = [], v = new THREE.Vector3(), mats = {};
+  const nm = c => c.name + '/' + (c.parent ? c.parent.name : ''), all = []; let piv = null; if (it.pivot) m.traverse(c => { if (!piv && it.pivot !== 'origin' && new RegExp(it.pivot).test(c.name)) piv = c.getWorldPosition(new THREE.Vector3()); }); if (it.pivot === 'origin') piv = new THREE.Vector3();
+  m.traverse(c => { if (!c.isMesh) return; const keep = !(it.skip && new RegExp(it.skip).test(nm(c))) && !(it.only && !new RegExp(it.only).test(nm(c))); const g = c.geometry, P = g.attributes.position, I = g.index, ml = Array.isArray(c.material) ? c.material : [c.material];
+    const groups = g.groups.length ? g.groups : [{ start: 0, count: I ? I.count : P.count, materialIndex: 0 }];
+    const U = g.attributes.uv; for (const gr of groups) { const mt = ml[gr.materialIndex] || ml[0]; let tex = null; if (mt.map && U) { const im = mt.map.image, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); tex = { d: cx.getImageData(0, 0, im.width, im.height).data, w: im.width, h: im.height }; }
+      const em = !!(mt.emissive && mt.emissive.getHex() && !mt.emissiveMap), mk = (name, hex) => { const key = name + '#' + hex + (em ? '!' : ''); mats[key] = mats[key] || { name, col: '#' + hex, em, n: 0 }; return key; }, base = tex ? null : mk(mt.name, mt.color.getHexString());
+      for (let i = gr.start; i < gr.start + gr.count; i += 3) { let key = base; if (tex) { let u = 0, w = 0; for (let k = 0; k < 3; k++) { const vi = I ? I.getX(i + k) : i + k; u += U.getX(vi) / 3; w += U.getY(vi) / 3; } u -= Math.floor(u); w -= Math.floor(w); const o = (Math.min(tex.h - 1, w * tex.h | 0) * tex.w + Math.min(tex.w - 1, u * tex.w | 0)) * 4, q = c => ((tex.d[o + c] >> 3 << 3) | 4).toString(16).padStart(2, '0'); key = mk('tex', q(0) + q(1) + q(2)); } const t = [key]; for (let k = 0; k < 3; k++) { const vi = I ? I.getX(i + k) : i + k; if (c.isSkinnedMesh) c.getVertexPosition(vi, v); else v.fromBufferAttribute(P, vi); v.applyMatrix4(c.matrixWorld); t.push(v.x, v.y, v.z); } all.push(t); if (keep) { tris.push(t); mats[key].n++; } } } });
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const t of all) for (let k = 0; k < 9; k++) { const a = k % 3; mn[a] = Math.min(mn[a], t[1 + k]); mx[a] = Math.max(mx[a], t[1 + k]); }
+  const ext = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], s = it.h ? it.h / ext[1] : it.len / Math.max(ext[0], ext[2]), off = [piv ? -piv.x : -(mn[0] + mx[0]) / 2, -mn[1], piv ? -piv.z : -(mn[2] + mx[2]) / 2], Q = 32767 / Math.max(ext[0], ext[1], ext[2]) / (piv ? 1.6 : 1.01);
+  const vmap = new Map(), V = [], keys = Object.keys(mats), by = {}; for (const k of keys) by[k] = [];
+  const C = it.grid ? it.grid / Math.max(ext[0], ext[1], ext[2]) : Q, acc = [], seen = new Set();
+  for (const t of tris) { const id = []; for (let k = 0; k < 3; k++) { const p = [0, 1, 2].map(a => t[1 + k * 3 + a] + off[a]), h = p.map(x => Math.round(x * C)).join(','); let i = vmap.get(h); if (i === undefined) { i = acc.length; vmap.set(h, i); acc.push([0, 0, 0, 0]); } const A = acc[i]; A[0] += p[0]; A[1] += p[1]; A[2] += p[2]; A[3]++; id.push(i); } if (id[0] !== id[1] && id[1] !== id[2] && id[0] !== id[2]) { const sk = id.slice().sort((x, y) => x - y).join(','); if (!seen.has(sk)) { seen.add(sk); by[t[0]].push(...id); } } }
+  for (const A of acc) V.push(Math.round(A[0] / A[3] * Q), Math.max(0, Math.round(A[1] / A[3] * Q)), Math.round(A[2] / A[3] * Q));
+  const nv = V.length / 3, Idx = [], G = []; for (const k of keys) { if (!by[k].length) continue; G.push([mats[k].name, mats[k].col, mats[k].em ? 1 : 0, by[k].length / 3]); Idx.push(...by[k]); }
+  ok({ k: s / Q, nv, nt: Idx.length / 3, g: G, v: b64(new Int16Array(V)), i: b64(nv > 65535 ? new Uint32Array(Idx) : new Uint16Array(Idx)), size: ext.map(e => +(e * s).toFixed(2)) });
+} catch (e) { ko(e); } }, undefined, e => ko(new Error(it.f + ' ' + e))));
+document.title = 'ready';
+</script></body></html>

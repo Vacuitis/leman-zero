@@ -1,0 +1,54 @@
+[
+{
+"n": "tank3",
+"f": "tank_pack/Tank3.glb",
+"len": 1.2,
+"yaw": 1.5708,
+"grid": 44,
+"pivot": "^Tank_Turret",
+"skip": "Tank_(Gun|Turret)"
+},
+{
+"n": "tank3_t",
+"f": "tank_pack/Tank3.glb",
+"len": 1.2,
+"yaw": 1.5708,
+"grid": 44,
+"pivot": "^Tank_Turret",
+"only": "Tank_(Gun|Turret)"
+},
+{
+"n": "tank4",
+"f": "tank_pack/Tank4.glb",
+"len": 1.2,
+"yaw": 1.5708,
+"grid": 44
+},
+{
+"n": "tdouble",
+"f": "cyberpunk_pack/Turret_GunDouble.glb",
+"len": 1,
+"pivot": "origin",
+"skip": "_Top"
+},
+{
+"n": "tdouble_t",
+"f": "cyberpunk_pack/Turret_GunDouble.glb",
+"len": 1,
+"pivot": "origin",
+"only": "_Top"
+},
+{
+"n": "flyer",
+"f": "cyberpunk_pack/Enemy_Flying_Gun.glb",
+"len": 1,
+"a": "Idle",
+"grid": 120
+},
+{
+"n": "rover2",
+"f": "ultimate_space_pack/Rover_2-transformed.glb",
+"len": 1,
+"grid": 44
+}
+]
