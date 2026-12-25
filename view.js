@@ -182,7 +182,7 @@ function frame(al, now, dt, ui) {
     const p = proj(x, h, y); scr.set(e.id, { x: p[0], y: p[1], s: p[2], e, wx: x, wy: y, h });
   }
   // les combattants tués tombent à la renverse, restent au sol, puis s'enfoncent
-  for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], q = now - c.t0; if (q > 5) { corpses.splice(i, 1); continue; } const f = Math.min(1, q / .4); put(c.t, c.fac, c.x, .1 * f - Math.max(0, q - 3.4) * .25, c.y, c.a, f * f * 1.45); }
+  for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], q = now - c.t0; if (q > 5) { corpses.splice(i, 1); continue; } put(c.t + '~d' + Math.min(3, q / .19 | 0), c.fac, c.x, -Math.max(0, q - 3.4) * .25, c.y, c.a, 0); }
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }
   for (const k in inst) inst[k].instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
   if (quality > 0 && bloomOK !== false) bloomRender(); else renderer.render(scene, camera);

@@ -30,6 +30,10 @@ class Mesher {
     if (this.sh) { x += this.sh[0]; y += this.sh[1]; z += this.sh[2]; } // pièces ajoutées à un corps professionnel : ramenées vers sa main
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(1, 1, 1));
     if (g.index) g = g.toNonIndexed(); crease(g, 52); g.applyMatrix4(m);
+    if (this.rig) { // pièce ajoutée à un corps animé : elle suit l'os le plus proche (main, tête ou buste) d'une image à l'autre
+      const R = this.rig, bn = this.sh ? 'HandR' : y > R.A.Head[1] * R.sc[1] - .04 ? 'Head' : y > R.A.Chest[1] * R.sc[1] - .22 ? 'Chest' : null, a = bn && R.A[bn], b = bn && R.B[bn];
+      if (a && b && a.length > 6 && a !== b) { const q = new THREE.Quaternion(b[3], b[4], b[5], b[6]).multiply(new THREE.Quaternion(a[3], a[4], a[5], a[6]).invert());
+        g.applyMatrix4(new THREE.Matrix4().makeTranslation(b[0] * R.sc[0], b[1] * R.sc[1], b[2] * R.sc[2]).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-a[0] * R.sc[0], -a[1] * R.sc[1], -a[2] * R.sc[2]))); } }
     const P = g.attributes.position.array, Nn = g.attributes.normal.array, c = new THREE.Color(col), k = (glow || 1) * (glow ? 1 : .94 + ((this.k++ * 7) % 5) * .03); // légère variation de teinte par pièce
     for (let i = 0; i < P.length; i += 3) { this.p.push(P[i], P[i + 1], P[i + 2]); this.n.push(Nn[i], Nn[i + 1], Nn[i + 2]); this.c.push(c.r * k, c.g * k, c.b * k); this.g.push(glow > 1 ? 1 : 0); }
     return this;
@@ -161,10 +165,11 @@ const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne
 // image de marche demandée par l'affichage : '' (debout), 'a' ou 'b' (une jambe en avant, puis l'autre)
 const posed = n => { const p = window.LZM && window.LZM.pose; return p && window.LZA[n + '_' + p] ? n + '_' + p : n; };
 // décalage des armes : elles suivent la main droite d'une image à l'autre (repos, course, frappe)
-const grip = (n, sc, base) => { const A = window.LZA, a0 = A[n].at && A[n].at.HandR, p = A[posed(n)], a1 = p.at && p.at.HandR; return a0 && a1 ? [base[0] + (a1[0] - a0[0]) * sc[0], base[1] + (a1[1] - a0[1]) * sc[1], base[2] + (a1[2] - a0[2]) * sc[2]] : base; };
+const rigOf = (n, sc) => { const A = window.LZA, a = A[n].at, b = A[posed(n)].at; return a && b && a.Head && b.Head ? { A: a, B: b, sc } : null; };
+const grip = (n, sc, base) => { if (rigOf(n, sc)) return base; const A = window.LZA, a0 = A[n].at && A[n].at.HandR, p = A[posed(n)], a1 = p.at && p.at.HandR; return a0 && a1 ? [base[0] + (a1[0] - a0[0]) * sc[0], base[1] + (a1[1] - a0[1]) * sc[1], base[2] + (a1[2] - a0[2]) * sc[2]] : base; };
 function man(fac, tc) {
   if (!window.LZA || window.LZA.off || !window.LZA['m_' + fac]) return manOld(fac, tc);
-  const m = new Mesher(), robe = 0x2c3350;
+  const m = new Mesher(), robe = 0x2c3350; m.rig = rigOf('m_' + fac, fac === 'tough' ? [1.8, .98, 1.8] : fac === 'crazy' ? [1.5, 1, 1.5] : [1.5, .95, 1.5]);
   // corps élargis exprès : à l'échelle d'un jeu de stratégie, des proportions réalistes seraient illisibles
   if (fac === 'crazy') m.raw(posed('m_crazy'), n => /^Red/.test(n) ? [tc, 1.6] : n === 'Black' ? 0x3a3446 : null, [1.5, 1, 1.5]).cyl(0, .05, .14, 5, K.light, -.02, .8, .25).cyl(0, .05, .14, 5, K.light, -.02, .8, -.25).box(.1, .04, .54, K.dark, -.02, .725, 0)
     .cyl(0, .05, .2, 4, tc, .07, 1, 0, [0, 0, -.35], 2).cyl(0, .055, .24, 4, tc, -.01, 1.03, 0, null, 2).cyl(0, .055, .22, 4, tc, -.09, 1.01, 0, [0, 0, .4], 2).cyl(0, .05, .18, 4, tc, -.16, .95, 0, [0, 0, .8], 2);
@@ -178,6 +183,7 @@ function man(fac, tc) {
 function hero(fac, tc) {
   const m = new Mesher(), S = [1.6, 1.08, 1.6];
   if (!window.LZA || window.LZA.off || !window.LZA['x_' + fac]) { const o = manOld(fac, tc); o.box(.5, .06, .06, K.light, .3, .44, .17).box(.1, .08, .08, tc, .5, .44, .17, null, 2.4).box(.14, .24, .24, K.steel, -.16, .42, 0).cyl(.012, .012, .4, 4, K.light, -.18, .7, .08).sph(.04, tc, -.18, .9, .08, 3).cyl(.34, .34, .02, 14, tc, 0, .012, 0, null, 1.8); return o.scale(1.25); }
+  m.rig = rigOf('x_' + fac, fac === 'tough' ? [1.85, 1.1, 1.85] : S);
   if (fac === 'crazy') m.raw(posed('x_crazy'), n => /^Red/.test(n) ? [tc, 1.8] : n === 'Black' ? 0x3a3446 : n === 'LightBlue' ? 0x4a5a72 : null, S)
     .cyl(0, .06, .26, 4, tc, .09, 1.1, 0, [0, 0, -.35], 2.2).cyl(0, .065, .3, 4, tc, 0, 1.14, 0, null, 2.2).cyl(0, .065, .28, 4, tc, -.1, 1.11, 0, [0, 0, .4], 2.2).cyl(0, .06, .22, 4, tc, -.18, 1.04, 0, [0, 0, .8], 2.2)
     .cyl(0, .055, .16, 5, K.light, -.02, .88, .27).cyl(0, .055, .16, 5, K.light, -.02, .88, -.27).box(.03, .04, .2, K.cyan, .1, .955, 0, null, 2.6);

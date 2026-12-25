@@ -173,7 +173,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56
 },
@@ -183,14 +185,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r1",
@@ -198,14 +203,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r2",
@@ -213,14 +221,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r3",
@@ -228,14 +239,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r4",
@@ -243,14 +257,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r5",
@@ -258,14 +275,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r6",
@@ -273,14 +293,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_r7",
@@ -288,14 +311,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_k0",
@@ -303,14 +329,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_k1",
@@ -318,14 +347,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "m_crazy_k2",
@@ -333,14 +365,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza",
@@ -370,7 +405,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56
 },
@@ -380,14 +417,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r1",
@@ -395,14 +435,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r2",
@@ -410,14 +453,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r3",
@@ -425,14 +471,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r4",
@@ -440,14 +489,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r5",
@@ -455,14 +507,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r6",
@@ -470,14 +525,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_r7",
@@ -485,14 +543,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_k0",
@@ -500,14 +561,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_k1",
@@ -515,14 +579,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "m_yakuza_k2",
@@ -530,14 +597,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough",
@@ -567,7 +637,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56
 },
@@ -577,14 +649,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r1",
@@ -592,14 +667,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r2",
@@ -607,14 +685,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r3",
@@ -622,14 +703,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r4",
@@ -637,14 +721,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r5",
@@ -652,14 +739,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r6",
@@ -667,14 +757,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_r7",
@@ -682,14 +775,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_k0",
@@ -697,14 +793,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_k1",
@@ -712,14 +811,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "m_tough_k2",
@@ -727,14 +829,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest",
@@ -764,7 +869,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56
 },
@@ -774,14 +881,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r1",
@@ -789,14 +899,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r2",
@@ -804,14 +917,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r3",
@@ -819,14 +935,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r4",
@@ -834,14 +953,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r5",
@@ -849,14 +971,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r6",
@@ -864,14 +989,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_r7",
@@ -879,14 +1007,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_k0",
@@ -894,14 +1025,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_k1",
@@ -909,14 +1043,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "m_priest_k2",
@@ -924,14 +1061,17 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "grid": 56,
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy",
@@ -961,7 +1101,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ]
 },
 {
@@ -970,13 +1112,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r1",
@@ -984,13 +1129,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r2",
@@ -998,13 +1146,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r3",
@@ -1012,13 +1163,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r4",
@@ -1026,13 +1180,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r5",
@@ -1040,13 +1197,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r6",
@@ -1054,13 +1214,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_r7",
@@ -1068,13 +1231,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_k0",
@@ -1082,13 +1248,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_k1",
@@ -1096,13 +1265,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "x_crazy_k2",
@@ -1110,13 +1282,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest",
@@ -1146,7 +1321,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ]
 },
 {
@@ -1155,13 +1332,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r1",
@@ -1169,13 +1349,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r2",
@@ -1183,13 +1366,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r3",
@@ -1197,13 +1383,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r4",
@@ -1211,13 +1400,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r5",
@@ -1225,13 +1417,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r6",
@@ -1239,13 +1434,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_r7",
@@ -1253,13 +1451,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_k0",
@@ -1267,13 +1468,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_k1",
@@ -1281,13 +1485,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "x_priest_k2",
@@ -1295,13 +1502,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough",
@@ -1331,7 +1541,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ]
 },
 {
@@ -1340,13 +1552,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r1",
@@ -1354,13 +1569,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r2",
@@ -1368,13 +1586,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r3",
@@ -1382,13 +1603,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r4",
@@ -1396,13 +1620,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r5",
@@ -1410,13 +1637,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r6",
@@ -1424,13 +1654,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_r7",
@@ -1438,13 +1671,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_k0",
@@ -1452,13 +1688,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_k1",
@@ -1466,13 +1705,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "x_tough_k2",
@@ -1480,13 +1722,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza",
@@ -1516,7 +1761,9 @@
 },
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ]
 },
 {
@@ -1525,13 +1772,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.0
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r1",
@@ -1539,13 +1789,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.071
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r2",
@@ -1553,13 +1806,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.142
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r3",
@@ -1567,13 +1823,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.214
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r4",
@@ -1581,13 +1840,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.285
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r5",
@@ -1595,13 +1857,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.356
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r6",
@@ -1609,13 +1874,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.427
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_r7",
@@ -1623,13 +1891,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Run",
 "t": 0.499
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_k0",
@@ -1637,13 +1908,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.12
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_k1",
@@ -1651,13 +1925,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.26
-}
+},
+"keep": 1
 },
 {
 "n": "x_yakuza_k2",
@@ -1665,13 +1942,16 @@
 "h": 1,
 "pivot": "^Hips$",
 "at": [
-"HandR"
+"HandR",
+"Head",
+"Chest"
 ],
 "rt": {
 "f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
 "a": "Punch",
 "t": 0.42
-}
+},
+"keep": 1
 },
 {
 "n": "levi",
@@ -1692,7 +1972,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.0,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r1",
@@ -1700,7 +1981,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.079,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r2",
@@ -1708,7 +1990,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.158,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r3",
@@ -1716,7 +1999,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.236,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r4",
@@ -1724,7 +2008,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.315,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r5",
@@ -1732,7 +2017,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.394,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r6",
@@ -1740,7 +2026,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.473,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_r7",
@@ -1748,7 +2035,8 @@
 "h": 1,
 "a": "Run",
 "t": 0.551,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_k0",
@@ -1756,7 +2044,8 @@
 "h": 1,
 "a": "Shoot",
 "t": 0.05,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_k1",
@@ -1764,7 +2053,8 @@
 "h": 1,
 "a": "Shoot",
 "t": 0.14,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "walker_k2",
@@ -1772,7 +2062,8 @@
 "h": 1,
 "a": "Shoot",
 "t": 0.25,
-"pivot": "origin"
+"pivot": "origin",
+"keep": 1
 },
 {
 "n": "hq_crazy",
@@ -1793,5 +2084,601 @@
 "n": "hq_yakuza",
 "f": "real_time_strategy_pack/Temple_FirstAge_Level3.glb",
 "h": 3.0
+},
+{
+"n": "m_crazy_d0",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "m_crazy_d1",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "m_crazy_d2",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "m_crazy_d3",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "m_yakuza_d0",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "m_yakuza_d1",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "m_yakuza_d2",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "m_yakuza_d3",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "m_tough_d0",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "m_tough_d1",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "m_tough_d2",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "m_tough_d3",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "m_priest_d0",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "m_priest_d1",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "m_priest_d2",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "m_priest_d3",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "x_crazy_d0",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "x_crazy_d1",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "x_crazy_d2",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "x_crazy_d3",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "x_priest_d0",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "x_priest_d1",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "x_priest_d2",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "x_priest_d3",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "x_tough_d0",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "x_tough_d1",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "x_tough_d2",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "x_tough_d3",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "x_yakuza_d0",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.2
+}
+},
+{
+"n": "x_yakuza_d1",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.4
+}
+},
+{
+"n": "x_yakuza_d2",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.58
+}
+},
+{
+"n": "x_yakuza_d3",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Death",
+"t": 0.76
+}
+},
+{
+"n": "walker_d0",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Death",
+"t": 0.2,
+"pivot": "origin",
+"keep": 1
+},
+{
+"n": "walker_d1",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Death",
+"t": 0.4,
+"pivot": "origin",
+"keep": 1
+},
+{
+"n": "walker_d2",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Death",
+"t": 0.58,
+"pivot": "origin",
+"keep": 1
+},
+{
+"n": "walker_d3",
+"f": "cyberpunk_pack/Enemy_2Legs_Gun.glb",
+"h": 1,
+"a": "Death",
+"t": 0.78,
+"pivot": "origin",
+"keep": 1
 }
 ]
