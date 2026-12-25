@@ -8,7 +8,7 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 
 let S = null, demo = true, paused = false, acc = 0, last = 0, now = 0, icons = {}, iconFac = '';
 const ui = { sel: new Set(), ghost: null, aim: null, box: null, retreat: false, tab: 'build', boxMode: false, info: '' };
-const opt = Object.assign({ n: 1, lvl: 'facile', fac: 'crazy', sound: true, hints: true, quality: 1, style: 'neon' }, JSON.parse(store.get(OPT) || '{}')); if (!Z.FACTIONS[opt.fac]) opt.fac = 'crazy';
+const opt = Object.assign({ n: 1, lvl: 'facile', fac: 'crazy', sound: true, hints: true, quality: 1, style2: 'dusk' }, JSON.parse(store.get(OPT) || '{}')); if (!Z.FACTIONS[opt.fac]) opt.fac = 'crazy';
 const ME = 0;
 
 /* ---------- sons synthétiques ---------- */
@@ -55,7 +55,7 @@ function save() { if (!S || demo || S.over) return; store.set(KEY, JSON.stringif
 function loadSaved(raw) { try { const o = typeof raw === 'string' ? JSON.parse(raw) : raw, st = Z.load(o.sim); if (st.over || st.auto[0]) return false; begin(st, o.cam); return true; } catch (e) { return false; } }
 function toMenu() { $('pause').hidden = $('end').hidden = true; $('menu').hidden = false; $('resume').hidden = !store.get(KEY); startDemo(); }
 function setPause(p) { if (demo || !S || S.over) return; paused = p; $('pause').hidden = !p; if (p) { save(); $('pinfo').textContent = `Carte n° ${S.seed >>> 0} · ${S.n - 1} adversaire${S.n > 2 ? 's' : ''} · ${Z.LEVELS[S.lvl].n}. La partie est enregistrée.`; pauseLabels(); } else audio(); }
-function pauseLabels() { $('psound').textContent = 'Son : ' + (opt.sound ? 'activé' : 'coupé'); $('phint').textContent = 'Conseils : ' + (opt.hints ? 'affichés' : 'masqués'); $('pstyle').textContent = 'Style visuel : ' + V.STYLES[opt.style].n + ' (toucher pour changer)'; $('pqual').textContent = 'Graphismes : ' + (opt.quality ? 'qualité haute (ombres)' : 'rapides (sans ombres)'); $('pquit').textContent = 'Abandonner la partie'; }
+function pauseLabels() { $('psound').textContent = 'Son : ' + (opt.sound ? 'activé' : 'coupé'); $('phint').textContent = 'Conseils : ' + (opt.hints ? 'affichés' : 'masqués'); $('pstyle').textContent = 'Style visuel : ' + V.STYLES[opt.style2].n + ' (toucher pour changer)'; $('pqual').textContent = 'Graphismes : ' + (opt.quality ? 'qualité haute (ombres)' : 'rapides (sans ombres)'); $('pquit').textContent = 'Abandonner la partie'; }
 function finish() {
   const win = S.over.win === ME; store.del(KEY); $('end').hidden = false; $('hud').hidden = true;
   $('etitle').textContent = win ? 'Victoire' : 'Défaite'; $('etext').textContent = (win ? 'Le fond du lac est à toi.' : 'Ton dernier bâtiment est tombé.') + ` Durée : ${clock(S.t)}. Carte n° ${S.seed >>> 0}.`;
@@ -235,7 +235,7 @@ $('pgo').onclick = () => setPause(false);
 $('psound').onclick = () => { opt.sound = !opt.sound; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('phint').onclick = () => { opt.hints = !opt.hints; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('pqual').onclick = () => { opt.quality = opt.quality ? 0 : 1; store.set(OPT, JSON.stringify(opt)); V.setQuality(opt.quality); pauseLabels(); };
-$('pstyle').onclick = () => { const k = Object.keys(V.STYLES); opt.style = k[(k.indexOf(opt.style) + 1) % k.length]; store.set(OPT, JSON.stringify(opt)); V.setStyle(opt.style); pauseLabels(); };
+$('pstyle').onclick = () => { const k = Object.keys(V.STYLES); opt.style2 = k[(k.indexOf(opt.style2) + 1) % k.length]; store.set(OPT, JSON.stringify(opt)); V.setStyle(opt.style2); pauseLabels(); };
 let quitArm = 0;
 $('pquit').onclick = () => { if (performance.now() < quitArm) { store.del(KEY); toMenu(); } else { quitArm = performance.now() + 3000; $('pquit').textContent = 'Touche encore pour confirmer l’abandon'; } };
 $('eagain').onclick = toMenu;
@@ -309,7 +309,7 @@ function loop(ts) {
   V.frame(paused ? 1 : acc / DT, now, dt, ui);
   if (!demo && !S.over) { hud(); if (now > saveT) { saveT = now + 20; save(); } }
 }
-if (!V.STYLES[opt.style]) opt.style = 'neon'; V.init($('gl'), fx); V.setQuality(opt.quality); V.setStyle(opt.style);
+if (!V.STYLES[opt.style2]) opt.style2 = 'dusk'; V.init($('gl'), fx); V.setQuality(opt.quality); V.setStyle(opt.style2);
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S && !demo && !S.over ? { sim: Z.save(S), cam: { x: V.cam.x, y: V.cam.y, d: V.cam.d } } : {});
 const boot = d => { toMenu(); if (d && d.sim && loadSaved(d)) setPause(true); requestAnimationFrame(loop); };

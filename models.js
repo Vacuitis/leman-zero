@@ -1,0 +1,128 @@
+// Léman Zéro : modèles 3D, assemblés à partir de formes simples. Tournés vers +x.
+(function () {
+'use strict';
+const K = { dark: 0x24212c, steel: 0x7b8090, light: 0xc9cdd8, conc: 0x9a9288, rust: 0x8c5138, cyan: 0x66f6ff, lumen: 0xff4fd8, warn: 0xffb52e, glass: 0x2b4a68, green: 0x7dffb0, red: 0xff4030, skin: 0xd9b59a, win: 0xffd27a, tire: 0x17151c };
+const H = Math.PI / 2;
+
+class Mesher {
+  constructor() { this.p = []; this.n = []; this.c = []; this.g = []; this.k = 0; }
+  add(g, col, x, y, z, rot, glow) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(1, 1, 1));
+    if (g.index) g = g.toNonIndexed(); g.applyMatrix4(m);
+    const P = g.attributes.position.array, Nn = g.attributes.normal.array, c = new THREE.Color(col), k = (glow || 1) * (glow ? 1 : .94 + ((this.k++ * 7) % 5) * .03); // légère variation de teinte par pièce
+    for (let i = 0; i < P.length; i += 3) { this.p.push(P[i], P[i + 1], P[i + 2]); this.n.push(Nn[i], Nn[i + 1], Nn[i + 2]); this.c.push(c.r * k, c.g * k, c.b * k); this.g.push(glow > 1 ? 1 : 0); }
+    return this;
+  }
+  box(w, h, d, col, x, y, z, rot, glow) { return this.add(new THREE.BoxGeometry(w, h, d), col, x, y, z, rot, glow); }
+  // boîte aux flancs inclinés : le dessus fait `top` fois la base
+  tbox(w, h, d, top, col, x, y, z, rot, glow) { return this.add(new THREE.CylinderGeometry(.7071 * top, .7071, h, 4).rotateY(Math.PI / 4).scale(w, 1, d), col, x, y, z, rot, glow); }
+  cyl(rt, rb, h, seg, col, x, y, z, rot, glow) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, rot, glow); }
+  sph(r, col, x, y, z, glow, det) { return this.add(new THREE.IcosahedronGeometry(r, det || 0), col, x, y, z, null, glow); }
+  dome(r, col, x, y, z, glow) { return this.add(new THREE.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, H), col, x, y, z, null, glow); }
+  scale(k) { for (let i = 0; i < this.p.length; i++) this.p[i] *= k; return this; }
+  build() {
+    let top = .01; for (let i = 1; i < this.p.length; i += 3) top = Math.max(top, this.p[i]);
+    const c = this.c.slice(), lim = Math.min(top, 1.1); // les parties basses sont assombries, comme une ombre de contact
+    for (let i = 0; i < this.g.length; i++) if (!this.g[i]) { const f = .58 + .42 * Math.min(1, Math.max(0, this.p[i * 3 + 1]) / (lim * .6)); c[i * 3] *= f; c[i * 3 + 1] *= f; c[i * 3 + 2] *= f; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    return g;
+  }
+}
+// rangée de fenêtres éclairées le long de x (ou de z si side)
+const wins = (m, n, x0, x1, y, z, side, col) => { for (let i = 0; i < n; i++) { const t = n === 1 ? .5 : i / (n - 1), p = x0 + (x1 - x0) * t; if ((i * 5 + n) % 4 === 3) continue; side ? m.box(.03, .12, .14, col || K.win, z, y, p, null, 2.4) : m.box(.14, .12, .03, col || K.win, p, y, z, null, 2.4); } return m; };
+
+// Silhouette d'un combattant selon sa faction : crête, masque aux yeux bleus, tatouages de métal, costume.
+function man(fac, tc) {
+  const m = new Mesher();
+  if (fac === 'priest') return m.cyl(.1, .21, .46, 7, 0x2c3350, 0, .23, 0).cyl(.215, .215, .03, 7, tc, 0, .03, 0, null, 1.6).box(.05, .4, .1, tc, .13, .26, 0, null, 1.5).box(.16, .1, .32, 0x2c3350, 0, .44, 0).box(.07, .2, .07, 0x2c3350, .04, .36, .17).box(.07, .2, .07, 0x2c3350, .04, .36, -.17)
+    .sph(.115, 0x2c3350, -.01, .6, 0, 1, 1).box(.05, .15, .14, K.light, .09, .6, 0).box(.03, .03, .035, K.cyan, .115, .625, .04, null, 3.2).box(.03, .03, .035, K.cyan, .115, .625, -.04, null, 3.2);
+  m.box(.11, .2, .08, K.dark, 0, .12, .06).box(.11, .2, .08, K.dark, 0, .12, -.06).box(.15, .05, .09, K.tire, .02, .025, .06).box(.15, .05, .09, K.tire, .02, .025, -.06);
+  if (fac === 'crazy') m.box(.17, .26, .27, K.skin, 0, .36, 0).box(.06, .24, .29, K.dark, -.07, .37, 0).box(.18, .04, .28, K.dark, 0, .25, 0).box(.2, .07, .1, K.light, 0, .5, .16).box(.2, .07, .1, K.light, 0, .5, -.16).cyl(0, .03, .08, 4, K.light, 0, .57, .17).cyl(0, .03, .08, 4, K.light, 0, .57, -.17)
+    .box(.08, .2, .07, K.skin, .03, .36, .18).box(.08, .2, .07, K.skin, .03, .36, -.18).sph(.09, K.skin, 0, .6, 0, 1, 1).box(.24, .13, .035, tc, -.01, .72, 0, null, 2.2);
+  else if (fac === 'tough') m.box(.22, .3, .38, K.skin, 0, .38, 0).box(.1, .26, .1, K.skin, 0, .36, .25).box(.1, .26, .1, K.skin, 0, .36, -.25).box(.23, .035, .39, K.light, 0, .44, 0, null, 1.4).box(.23, .035, .39, K.light, 0, .32, 0, null, 1.4).box(.11, .035, .11, K.light, 0, .4, .25, null, 1.4).box(.11, .035, .11, K.light, 0, .4, -.25, null, 1.4)
+    .box(.24, .07, .4, tc, 0, .24, 0, null, 1.5).sph(.095, K.skin, 0, .64, 0, 1, 1).box(.1, .03, .1, K.light, 0, .72, 0, null, 1.4).box(.04, .05, .12, K.dark, .08, .6, 0);
+  else m.box(.17, .26, .27, 0x17151e, 0, .36, 0).box(.02, .2, .08, K.light, .09, .38, 0).box(.02, .14, .03, tc, .1, .36, 0, null, 1.6).box(.08, .22, .07, K.skin, 0, .36, .17).box(.08, .22, .07, K.skin, 0, .36, -.17).box(.085, .05, .075, tc, 0, .4, .17, null, 2).box(.085, .05, .075, tc, 0, .4, -.17, null, 2).box(.085, .04, .075, tc, 0, .3, .17, null, 2).box(.085, .04, .075, tc, 0, .3, -.17, null, 2)
+    .sph(.09, K.skin, 0, .6, 0, 1, 1).box(.14, .05, .15, 0x0e0c12, -.02, .68, 0).box(.03, .03, .16, 0x0e0c12, .08, .61, 0);
+  return m;
+}
+const wheel = (m, x, z, r, w) => m.cyl(r, r, w, 12, K.tire, x, r, z, [H, 0, 0]).cyl(r * .55, r * .55, w + .02, 8, K.light, x, r, z, [H, 0, 0]);
+const hull = tc => { // châssis commun des blindés : flancs inclinés, chenilles, galets, phares
+  const m = new Mesher().tbox(1.08, .26, .6, .82, K.steel, 0, .36, 0).box(1.0, .1, .56, K.dark, 0, .2, 0).tbox(.34, .2, .58, .7, K.steel, .46, .36, 0, [0, 0, -.35]).box(.36, .08, .5, K.dark, -.36, .5, 0).cyl(.035, .035, .3, 6, K.rust, -.56, .46, .16, [0, 0, H]).cyl(.035, .035, .3, 6, K.rust, -.56, .46, -.16, [0, 0, H]);
+  for (const z of [-.38, .38]) { m.box(1.16, .2, .18, K.tire, 0, .15, z).box(1.2, .05, .2, K.dark, 0, .28, z).box(.5, .03, .03, tc, -.1, .4, z * .8, null, 1.7); for (let i = 0; i < 5; i++) m.cyl(.085, .085, .2, 8, K.steel, -.46 + i * .23, .12, z, [H, 0, 0]); }
+  return m.box(.03, .05, .08, K.win, .57, .38, .2, null, 3).box(.03, .05, .08, K.win, .57, .38, -.2, null, 3);
+};
+const bike = (tc, flame) => { // moto : roues à jantes, carénage, fourche, pilote couché
+  const m = new Mesher(); wheel(m, .33, 0, .18, .11); wheel(m, -.33, 0, .18, .11);
+  m.cyl(.2, .2, .03, 12, tc, .33, .18, 0, [H, 0, 0], 2.2).cyl(.2, .2, .03, 12, tc, -.33, .18, 0, [H, 0, 0], 2.2)
+    .tbox(.6, .14, .17, .7, flame ? K.dark : tc, 0, .33, 0, [0, 0, .1], flame ? 1 : 1.25).box(.3, .05, .18, tc, .04, .42, 0, [0, 0, .1], 1.6).cyl(0, .11, .3, 6, flame ? K.steel : K.light, .37, .38, 0, [0, 0, -H - .25]).box(.03, .2, .03, K.steel, .34, .3, .07, [0, 0, .4]).box(.03, .2, .03, K.steel, .34, .3, -.07, [0, 0, .4])
+    .box(.3, .08, .13, K.dark, -.24, .4, 0, [0, 0, .22]).cyl(.03, .04, .34, 6, K.rust, -.3, .26, .09, [0, 0, H + .15]).box(.04, .04, .06, K.win, .5, .4, 0, null, 3.2).box(.05, .04, .12, K.red, -.44, .42, 0, null, 3)
+    .box(.16, .26, .22, flame ? K.skin : K.dark, -.05, .54, 0, [0, 0, -.55]).box(.22, .06, .06, flame ? K.skin : K.dark, .14, .5, .12, [0, 0, -.3]).box(.22, .06, .06, flame ? K.skin : K.dark, .14, .5, -.12, [0, 0, -.3]).sph(.085, flame ? K.skin : K.light, .1, .67, 0, 1, 1);
+  if (flame) m.box(.05, .2, .24, K.dark, -.13, .52, 0, [0, 0, -.5]).box(.22, .12, .035, tc, .09, .78, 0, null, 2.4).cyl(.035, .045, .4, 6, K.steel, .44, .36, .12, [0, 0, -H]).cyl(.035, .045, .4, 6, K.steel, .44, .36, -.12, [0, 0, -H]).cyl(0, .05, .14, 6, K.warn, .72, .36, .12, [0, 0, -H], 3).cyl(0, .05, .14, 6, K.warn, .72, .36, -.12, [0, 0, -H], 3).cyl(.06, .06, .2, 8, K.rust, -.2, .3, -.12, [0, 0, H]).cyl(.05, 0, .2, 6, K.warn, -.57, .3, 0, [0, 0, -H], 3);
+  else m.box(.04, .03, .16, K.dark, .1, .7, 0);
+  return m;
+};
+
+const MODEL = {
+  drone: tc => { const m = new Mesher().tbox(.82, .26, .58, .8, K.steel, 0, .4, 0).box(.84, .06, .6, K.dark, 0, .28, 0).box(.5, .04, .05, K.warn, 0, .5, .25, null, 1.6).box(.5, .04, .05, K.warn, 0, .5, -.25, null, 1.6).box(.16, .3, .68, K.dark, .47, .3, 0, [0, 0, -.2]).box(.3, .12, .3, tc, .12, .58, 0, null, 1.4).box(.03, .08, .2, K.glass, .28, .58, 0, null, 1.6)
+      .sph(.18, K.lumen, -.26, .62, 0, 2.2, 1).cyl(.2, .2, .05, 10, K.dark, -.26, .52, 0).box(.03, .05, .08, K.win, .43, .46, .2, null, 3).box(.03, .05, .08, K.win, .43, .46, -.2, null, 3);
+    for (let i = -2; i <= 2; i++) m.cyl(0, .035, .1, 4, K.light, .56, .2, i * .14, [0, 0, -H]);
+    for (const x of [.26, -.26]) for (const z of [.24, -.24]) m.cyl(.12, .12, .06, 10, K.dark, x, .22, z).cyl(.09, .09, .07, 10, K.cyan, x, .2, z, null, 2.2);
+    return m; },
+  percerail: (tc, lv, fac) => man(fac, tc).box(.66, .07, .07, K.light, .22, .44, .14).box(.2, .1, .09, K.dark, .02, .43, .14).box(.12, .09, .09, K.cyan, .56, .44, .14, null, 2.5).box(.05, .12, .04, K.dark, .34, .37, .14),
+  chaineur: tc => { const m = man('crazy', tc); for (let i = 0; i < 7; i++) m.box(.08, .05, .05, K.cyan, .2 + i * .09, .42 - i * i * .01, .18, [0, 0, -i * .12], 2.6); return m.box(.05, .05, .05, K.steel, .14, .4, .18); },
+  dynamo: tc => { const m = man('crazy', tc).box(.14, .28, .26, K.steel, -.17, .42, 0).box(.15, .04, .27, K.warn, -.17, .42, 0, null, 1.6).cyl(.045, .045, .22, 8, K.cyan, -.17, .66, .08, null, 2.8).cyl(.045, .045, .22, 8, K.cyan, -.17, .66, -.08, null, 2.8); for (let i = 0; i < 9; i++) m.box(.08, .06, .06, K.cyan, .2 + i * .09, .5 - Math.sin(i * .9) * .1, .18, null, 2.8); return m.scale(1.15); },
+  acolyte: tc => man('priest', tc).cyl(.018, .018, .8, 5, K.light, .1, .4, .2).sph(.07, K.cyan, .1, .84, .2, 3, 1).add(new THREE.TorusGeometry(.09, .012, 4, 10), K.light, .1, .84, .2, [0, H, 0]),
+  pirate: tc => man('priest', tc).cyl(.02, .02, .9, 5, K.light, .1, .45, .22).sph(.08, tc, .1, .94, .22, 2.6, 1).add(new THREE.TorusGeometry(.17, .022, 5, 14), K.cyan, -.01, .82, 0, [H, 0, 0], 3).box(.3, .05, .36, tc, -.02, .47, 0, null, 1.5).box(.03, .3, .22, tc, -.13, .28, 0, null, 1.3).scale(1.22),
+  cogneur: tc => man('tough', tc).cyl(.06, .03, .54, 8, K.light, .2, .62, .25, [0, 0, -.9]).cyl(.065, .065, .05, 8, K.steel, .34, .73, .25, [0, 0, -.9]).scale(1.2),
+  colosse: tc => man('tough', tc).tbox(.28, .1, .18, .7, K.steel, 0, .57, .27).tbox(.28, .1, .18, .7, K.steel, 0, .57, -.27).cyl(.03, .03, .7, 6, K.dark, .25, .6, .25, [0, 0, -1]).box(.22, .2, .3, K.steel, .52, .78, .25, [0, 0, -1]).box(.23, .06, .31, tc, .52, .78, .25, [0, 0, -1], 1.6).box(.12, .12, .2, K.rust, -.14, .42, 0).scale(1.75),
+  kobun: tc => man('yakuza', tc).box(.16, .05, .05, K.dark, .2, .4, .17).box(.16, .05, .05, K.dark, .2, .4, -.17).box(.04, .08, .04, K.dark, .14, .36, .17).box(.04, .08, .04, K.dark, .14, .36, -.17),
+  lame: tc => man('yakuza', tc).box(.66, .02, .045, K.light, .4, .5, .17, [0, 0, .35], 1.9).box(.1, .03, .06, K.dark, .08, .39, .17, [0, 0, .35]).box(.2, .035, .2, tc, 0, .655, 0, null, 2).box(.3, .03, .04, K.dark, -.1, .5, -.1, [0, 0, .9]).scale(1.08),
+  flammeuse: tc => bike(tc, 1),
+  moto: tc => bike(tc, 0),
+  char: tc => hull(tc).cyl(.012, .012, .5, 4, K.light, -.4, .75, .22),
+  char_t: tc => new Mesher().tbox(.56, .22, .5, .72, K.light, -.04, .62, 0).box(.2, .16, .3, K.steel, .24, .6, 0).box(.3, .03, .3, tc, -.1, .74, 0, null, 1.6).cyl(.09, .09, .05, 8, K.dark, -.12, .76, .1).cyl(.055, .06, .7, 8, K.dark, .62, .6, 0, [0, 0, H]).cyl(.08, .08, .14, 8, K.dark, .93, .6, 0, [0, 0, H]).box(.22, .04, .04, K.dark, .1, .76, -.16).box(.16, .12, .08, K.steel, -.34, .62, 0),
+  frelon: tc => { const m = new Mesher().add(new THREE.OctahedronGeometry(.3, 1).scale(1.35, .5, .75), K.steel, 0, 0, 0).box(.5, .05, .08, K.dark, -.42, .02, 0).box(.04, .2, .3, tc, -.64, .08, 0, null, 1.5).box(.28, .06, .2, tc, -.08, .15, 0, null, 1.5).sph(.09, K.cyan, .32, -.02, 0, 2.4, 1).box(.34, .07, .07, K.dark, .1, -.14, .2).box(.34, .07, .07, K.dark, .1, -.14, -.2).box(.04, .05, .05, K.red, .28, -.14, .2, null, 3).box(.04, .05, .05, K.red, .28, -.14, -.2, null, 3);
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) m.box(.44, .04, .05, K.dark, a * .26, .05, b * .26, [0, -a * b * .78, 0]).cyl(.05, .05, .1, 6, K.steel, a * .42, .08, b * .42).cyl(.21, .21, .015, 14, K.light, a * .42, .14, b * .42, null, 1.5);
+    return m; },
+  mortier: tc => { const m = new Mesher().tbox(.92, .22, .58, .85, K.steel, 0, .32, 0).box(.3, .2, .46, K.steel, .32, .5, 0).box(.03, .1, .36, K.glass, .47, .52, 0, null, 1.6).box(.4, .05, .5, tc, -.24, .45, 0, null, 1.4).cyl(.13, .16, .85, 10, K.dark, -.12, .68, 0, [0, 0, -.7]).cyl(.165, .165, .06, 10, K.steel, -.28, .5, 0, [0, 0, -.7]).cyl(.145, .145, .06, 10, K.warn, .17, 1.02, 0, [0, 0, -.7], 2.6).box(.3, .04, .06, K.dark, -.5, .2, .3, [0, .4, 0]).box(.3, .04, .06, K.dark, -.5, .2, -.3, [0, -.4, 0]).box(.03, .05, .08, K.win, .47, .36, .2, null, 3).box(.03, .05, .08, K.win, .47, .36, -.2, null, 3);
+    for (const x of [-.32, 0, .32]) for (const z of [-.31, .31]) wheel(m, x, z, .13, .1); return m; },
+  tourelle: tc => { const m = new Mesher().cyl(.42, .47, .12, 8, K.conc, 0, .06, 0).cyl(.3, .4, .26, 8, K.dark, 0, .25, 0).cyl(.34, .34, .05, 8, tc, 0, .37, 0, null, 1.8); for (let i = 0; i < 8; i++) m.box(.13, .1, .09, K.conc, Math.cos(i * .785) * .43, .16, Math.sin(i * .785) * .43, [0, -i * .785, 0]); return m; },
+  tourelle_t: tc => new Mesher().tbox(.46, .24, .42, .75, K.steel, 0, .57, 0).box(.2, .04, .3, tc, -.08, .7, 0, null, 1.5).cyl(.04, .04, .52, 6, K.dark, .42, .58, .1, [0, 0, H]).cyl(.04, .04, .52, 6, K.dark, .42, .58, -.1, [0, 0, H]).box(.06, .07, .3, K.red, .69, .58, 0, null, 3).sph(.06, K.cyan, -.1, .74, .12, 2.4).box(.14, .14, .2, K.dark, -.26, .56, 0),
+  reacteur: tc => { const m = new Mesher().tbox(1.84, .16, 1.84, .95, K.dark, 0, .08, 0);
+    for (const [x, z] of [[-.42, -.4], [.42, .4]]) m.cyl(.3, .46, .95, 14, K.conc, x, .64, z).cyl(.34, .34, .06, 14, K.steel, x, 1.12, z).cyl(.26, .26, .04, 14, K.cyan, x, 1.16, z, null, 2.6).cyl(.4, .43, .07, 14, tc, x, .45, z, null, 1.5).cyl(.47, .47, .05, 14, K.rust, x, .2, z);
+    m.box(.62, .44, .62, K.steel, .45, .38, -.45).tbox(.66, .1, .66, .8, tc, .45, .65, -.45, null, 1.4).box(.58, .3, .5, K.steel, -.45, .31, .5).box(.6, .04, .1, K.warn, -.45, .44, .74, null, 1.6).cyl(.05, .05, .7, 8, K.rust, 0, .3, 0, [0, .78, H]).cyl(.04, .04, .5, 8, K.rust, .45, .3, 0, [H, 0, 0]);
+    return wins(wins(m, 3, .25, .65, .42, -.13, 0), 2, -.6, -.3, .36, .76, 0); },
+  raffinerie: tc => { const m = new Mesher().tbox(2.84, .14, 2.84, .97, K.dark, 0, .07, 0);
+    for (const x of [-.78, .42]) { m.cyl(.5, .5, 1.2, 14, K.conc, x, .74, -.72).dome(.5, K.light, x, 1.34, -.72).cyl(.52, .52, .12, 14, K.lumen, x, .95, -.72, null, 2.2).cyl(.53, .53, .05, 14, K.rust, x, .3, -.72).box(.05, 1.2, .08, K.dark, x + .5, .74, -.56); }
+    m.cyl(.05, .05, 1.2, 8, K.rust, -.18, 1.2, -.72, [0, 0, H]).box(1.3, .66, 1, K.steel, -.62, .47, .7).tbox(1.36, .2, 1.06, .7, tc, -.62, .9, .7, null, 1.35).box(.4, .42, .05, K.dark, -.62, .35, 1.21).cyl(.06, .06, .9, 8, K.rust, -.62, .9, .2, [H, 0, 0])
+      .cyl(.62, .62, .04, 16, K.steel, .72, .16, .66).cyl(.4, .4, .05, 16, K.dark, .72, .17, .66).cyl(.09, .11, .7, 8, K.dark, 1.22, .5, -.2).cyl(.08, .08, .04, 8, K.warn, 1.22, .86, -.2, null, 3);
+    for (let i = 0; i < 10; i++) m.box(.07, .04, .07, K.warn, .72 + Math.cos(i * .628) * .52, .2, .66 + Math.sin(i * .628) * .52, null, 2.6);
+    return wins(wins(m, 4, -1.1, -.15, .55, 1.21, 0), 3, .4, 1, .5, .04, 1); },
+  caserne: tc => { const m = new Mesher().tbox(1.8, .1, 1.7, .97, K.dark, 0, .05, 0).box(1.6, .74, 1.36, K.conc, 0, .47, -.04).tbox(1.68, .2, 1.44, .72, K.steel, 0, .94, -.04).box(.5, .52, .06, K.dark, -.2, .36, .66).box(.62, .05, .3, tc, -.2, .66, .8, [.25, 0, 0], 1.5)
+      .box(.09, .46, .06, K.green, .5, .58, .68, null, 2.8).box(.32, .12, .06, K.green, .5, .58, .69, null, 2.8).box(.34, .2, .3, K.steel, -.45, 1.12, -.3).box(.3, .04, .26, K.dark, -.45, 1.23, -.3).cyl(.015, .015, .7, 4, K.light, .5, 1.3, -.4).sph(.04, K.red, .5, 1.66, -.4, 3)
+      .add(new THREE.CylinderGeometry(.34, .34, .9, 10, 1, false, 0, Math.PI), tc, .74, .1, .1, [H, 0, H], 1.25).box(.05, .7, .05, tc, -.8, .6, .68, null, 1.6);
+    return wins(wins(m, 4, -.5, .45, .6, -.81, 1), 5, -.6, .6, .6, -.73, 0); },
+  usine: tc => { const m = new Mesher().tbox(2.8, .1, 2.2, .98, K.dark, 0, .05, 0).box(2.6, .86, 1.96, K.steel, 0, .53, -.02).box(1.14, .7, .06, K.dark, 0, .45, .98).box(1.22, .07, .1, K.warn, 0, .83, .99, null, 2).box(.07, .74, .1, K.warn, -.6, .46, .99, null, 1.4).box(.07, .74, .1, K.warn, .6, .46, .99, null, 1.4);
+    for (let i = 0; i < 4; i++) m.box(1.1, .03, .02, K.steel, 0, .2 + i * .16, 1.02);
+    for (const x of [-.87, 0, .87]) m.box(.88, .32, 1.98, K.conc, x, 1.03, -.02, [0, 0, .32]).box(.04, .22, 1.7, K.win, x + .4, 1.06, -.02, [0, 0, .32], 2);
+    for (const [x, h] of [[-1.05, 1.1], [-.7, .9]]) m.cyl(.13, .17, h, 8, K.dark, x, 1 + h / 2, -.72).cyl(.18, .18, .06, 8, K.rust, x, 1 + h * .6, -.72).cyl(.11, .11, .05, 8, K.warn, x, 1.02 + h, -.72, null, 3);
+    m.cyl(.24, .24, .9, 10, K.rust, 1.05, .34, -.6, [H, 0, 0]).box(.06, .8, .5, tc, -1.33, .55, .6, null, 1.5).box(.06, .8, .5, tc, 1.33, .55, .6, null, 1.5);
+    return wins(m, 6, -1.1, 1.1, .6, -1.01, 0); },
+  labo: tc => { const m = new Mesher().tbox(1.84, .2, 1.84, .95, K.dark, 0, .1, 0).cyl(.72, .78, .16, 12, K.steel, -.2, .28, .1).add(new THREE.IcosahedronGeometry(.62, 1), K.glass, -.2, .4, .1, null, 1.5).sph(.3, K.cyan, -.2, .52, .1, 2.2, 1).box(.6, .4, .5, K.conc, .55, .4, .6).tbox(.64, .08, .54, .85, tc, .55, .64, .6, null, 1.5)
+      .cyl(.03, .03, .9, 5, K.light, .6, .75, -.55).add(new THREE.SphereGeometry(.36, 10, 4, 0, Math.PI * 2, 0, 1.1), K.light, .6, 1.02, -.55, [2.2, 0, .5]).sph(.05, K.red, .52, 1.2, -.42, 3);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047; m.box(.07, .5, .07, K.light, -.2 + Math.cos(a) * .76, .45, .1 + Math.sin(a) * .76).sph(.05, tc, -.2 + Math.cos(a) * .76, .74, .1 + Math.sin(a) * .76, 2.4); }
+    return wins(m, 3, .35, .75, .42, .86, 0); },
+  noyau: (tc, lv) => { const m = new Mesher().cyl(1.4, 1.48, .16, 8, K.dark, 0, .08, 0).cyl(1.18, 1.32, .3, 8, K.conc, 0, .31, 0).cyl(.58, .8, 1.15, 8, K.steel, 0, 1.03, 0).cyl(.84, .84, .09, 8, tc, 0, .68, 0, null, 2).cyl(.92, .92, .06, 12, K.rust, 0, .5, 0).cyl(.68, .62, .12, 8, K.dark, 0, 1.66, 0).add(new THREE.SphereGeometry(.4, 10, 5, 0, Math.PI * 2, 0, H), K.glass, 0, 1.7, 0, null, 1.6);
+    for (let i = 0; i < 8; i++) { const a = i * .785 + .39; m.box(.05, .13, .16, K.win, Math.cos(a) * .7, .98, Math.sin(a) * .7, [0, -a, 0], 2.4).box(.05, .1, .12, K.win, Math.cos(a) * .64, 1.3, Math.sin(a) * .64, [0, -a, 0], 2.4); }
+    for (let i = 0; i < 4; i++) { const a = i * H + .78, x = Math.cos(a), z = Math.sin(a); m.tbox(.5, .72, .36, .7, K.steel, x * 1.02, .62, z * 1.02, [0, -a, 0]).box(.4, .07, .3, tc, x * 1.02, 1.0, z * 1.02, [0, -a, 0], 1.5).box(.04, .5, .16, tc, x * 1.28, .6, z * 1.28, [0, -a, 0], 1.4); }
+    m.cyl(.025, .025, .8, 4, K.light, .1, 2.3, 0).sph(.06, K.red, .1, 2.72, 0, 3).add(new THREE.SphereGeometry(.2, 8, 4, 0, Math.PI * 2, 0, 1.1), K.light, -.3, 1.86, .2, [2.4, 0, .4]);
+    if (lv >= 2) { m.cyl(.7, .7, .08, 8, tc, 0, 1.42, 0, null, 2.2); for (let i = 0; i < 4; i++) { const a = i * H; m.tbox(.2, 1.2, .2, .6, K.light, Math.cos(a) * 1.22, .9, Math.sin(a) * 1.22); m.sph(.09, K.cyan, Math.cos(a) * 1.22, 1.58, Math.sin(a) * 1.22, 2.6, 1); } }
+    if (lv >= 3) { m.add(new THREE.TorusGeometry(.95, .06, 6, 20), K.lumen, 0, 2.2, 0, [H, 0, 0], 2.4).add(new THREE.OctahedronGeometry(.28), K.lumen, 0, 2.35, 0, null, 2.6).cyl(1.36, 1.36, .05, 8, K.lumen, 0, .47, 0, null, 1.8); }
+    return m; },
+  bateau: () => { const m = new Mesher().add(new THREE.CylinderGeometry(.8, .5, 4.4, 8, 1).scale(1, 1, .55), K.rust, 0, .45, 0, [0, 0, H]).box(3.4, .08, .8, 0x5b3a30, 0, .86, 0).box(1, .6, .7, 0xa39a8c, -.9, 1.2, 0).tbox(1.06, .12, .76, .85, K.rust, -.9, 1.56, 0).cyl(.1, .13, .8, 8, K.dark, -.3, 1.3, 0).box(.5, .3, .5, 0x6b5a50, .9, 1.02, 0).cyl(.02, .02, 1.3, 4, 0x5b3a30, 1.4, 1.5, 0);
+    for (let i = 0; i < 4; i++) m.box(.14, .14, .03, 0x1b1a22, -1.2 + i * .2, 1.25, .36); return m; },
+};
+const HEIGHT = { noyau: 2.4, usine: 1.9, raffinerie: 1.6, reacteur: 1.3, caserne: 1.3, labo: 1.3, tourelle: .8 };
+window.LZM = { Mesher, MODEL, HEIGHT, K, H };
+})();
