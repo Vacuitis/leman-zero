@@ -1589,5 +1589,25 @@
 "a": "Shoot",
 "t": 0.12,
 "pivot": "origin"
+},
+{
+"n": "hq_crazy",
+"f": "buildings_pack_3/2Story_RoundRoof_Mat.glb",
+"len": 2.0
+},
+{
+"n": "hq_tough",
+"f": "buildings_pack_3/2Story_Sign_Mat.glb",
+"len": 2.0
+},
+{
+"n": "hq_priest",
+"f": "real_time_strategy_pack/Temple_SecondAge_Level3.glb",
+"h": 3.0
+},
+{
+"n": "hq_yakuza",
+"f": "real_time_strategy_pack/Temple_FirstAge_Level3.glb",
+"h": 3.0
 }
 ]

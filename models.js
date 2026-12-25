@@ -205,10 +205,22 @@ if (window.LZA) {
     frelon: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
     drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84) };
   // bâtiments : modules de base spatiale arrondis, habillés aux couleurs de la faction
-  const skin = (tc, glass) => (nm, hex) => hex === '#acacac' ? 0x5b5578 : hex === '#747474' ? (glass ? [glass, 1.5] : 0x2c2940) : hex === '#646464' ? [tc, 1.7] : hex === '#f4f4f4' ? [0x2f6fe0, 1.3] : hex === '#343434' ? [K.win, 2.2] : null;
+  const skin = (tc, glass) => (nm, hex) => hex === '#acacac' ? 0x77719c : hex === '#747474' ? (glass ? [glass, 1.5] : 0x2c2940) : hex === '#646464' ? [tc, 1.7] : hex === '#f4f4f4' ? [0x2f6fe0, 1.3] : hex === '#343434' ? [K.win, 2.2] : null;
+  // Noyau propre à chaque faction : garage (Crazy), temple à flèches (Priests), salle en briques (Tough), tour en bois à étages (Yakuzas)
+  const HQ = {
+    crazy: { s: [1.05, .72, 1.05], top: 2.05, c: { Main: 0x4f4a6c, Dark: 0x2e2b42, Bricks: 0x5b5578, White: [0xffe08a, 2], DarkBrown: 0x221f30 }, x: (m, tc) => m.box(1.5, .06, .06, K.warn, 0, .75, 1.1, null, 2.4).box(.06, .7, .06, K.warn, -.75, .4, 1.1, null, 2.4).box(.06, .7, .06, K.warn, .75, .4, 1.1, null, 2.4).box(.06, .06, 2.0, tc, 1.08, 1.0, 0, null, 2.4).box(.06, .06, 2.0, tc, -1.08, 1.0, 0, null, 2.4).box(2.0, .06, .06, tc, 0, 1.0, -1.08, null, 2.4).cyl(.09, .09, .9, 8, 0x221f30, .9, 2.3, -.7).sph(.12, K.fire, .9, 2.8, -.7, 2.6) },
+    priest: { s: [1.3, .8, 1.3], top: 2.5, k: 1.5, c: { Walls: 0x6f6c96, Stone: 0x454160 }, x: (m, tc) => m.add(new THREE.TorusGeometry(1.0, .03, 6, 32), K.cyan, 0, 1.5, 0, [H, 0, 0], 2.6).sph(.1, K.cyan, .62, 1.75, .62, 2.6).sph(.1, K.cyan, -.62, 1.75, .62, 2.6).sph(.1, K.cyan, .62, 1.75, -.62, 2.6).sph(.1, K.cyan, -.62, 1.75, -.62, 2.6) },
+    tough: { s: [1.08, .74, 1.08], top: 1.98, c: { Main: 0x5a4c62, Bricks: 0x5e5068, Dark: 0x262433, White: [0xffe08a, 1.9], DarkWood: 0x3a3350, Light: 0x77708c, Black: 0x15131f }, x: (m, tc) => m.box(2.1, .08, .08, tc, 0, .98, 1.12, null, 2.4).box(.08, .08, 2.1, tc, 1.12, .98, 0, null, 2.4).box(.08, .08, 2.1, tc, -1.12, .98, 0, null, 2.4).box(2.1, .08, .08, tc, 0, .98, -1.12, null, 2.4).box(.9, .3, .05, K.warn, 0, 1.5, 1.12, null, 2.2) },
+    yakuza: { s: [1.25, .82, 1.25], top: 2.55, k: 2, c: { Wood: 0x6a3a52, Wood_Light: [0xff3d6e, 1.6] }, x: (m, tc) => m.box(.05, .5, .3, [0xff3d6e][0], 1.12, .7, .5, null, 2.4).box(.05, .5, .3, K.cyan, 1.12, .7, -.5, null, 2.4).sph(.1, 0xff3d6e, 1.0, 1.5, 1.0, 2.6).sph(.1, 0xff3d6e, -1.0, 1.5, 1.0, 2.6) } };
   const pad = (r, n) => new Mesher().cyl(r, r + .06, .1, n || 20, 0x4b4456, 0, .05, 0);
   Object.assign(pro, {
-    noyau: (tc, lv) => { const m = pad(1.44).raw('b_base', skin(tc), 2.72, 0, .08, 0).cyl(1.39, 1.39, .05, 24, tc, 0, .13, 0, null, 2).sph(.5, K.lumen, 0, 1.42, 0, 1.7);
+    noyau: (tc, lv, fac) => { const q = HQ[fac]; if (!q || !window.LZA['hq_' + fac]) return pro.noyau0(tc, lv);
+      const m = pad(1.44).raw('hq_' + fac, (nm, hex) => q.c[nm] !== undefined ? q.c[nm] : nm === 'Main' ? [tc, q.k || 1.7] : q.c[nm] !== undefined ? q.c[nm] : null, q.s, 0, .08, 0, q.yaw || 0).add(new THREE.TorusGeometry(1.36, .04, 6, 40), tc, 0, .14, 0, [H, 0, 0], 2.2);
+      q.x(m, tc); m.sph(.14 + lv * .04, K.lumen, 0, q.top + .25, 0, 1.7);
+      if (lv >= 2) m.raw('b_radar', skin(tc), .55, 1.05, .08, .95, .6).cyl(.42, .42, .04, 16, tc, 0, q.top, 0, null, 2.4);
+      if (lv >= 3) m.add(new THREE.TorusGeometry(.6, .035, 6, 28), K.lumen, 0, q.top + .3, 0, [H, 0, 0], 2.8).raw('b_ant', skin(tc), .36, -1.05, .08, .95);
+      return m; },
+    noyau0: (tc, lv) => { const m = pad(1.44).raw('b_base', skin(tc), 2.72, 0, .08, 0).cyl(1.39, 1.39, .05, 24, tc, 0, .13, 0, null, 2).sph(.5, K.lumen, 0, 1.42, 0, 1.7);
       if (lv >= 2) m.raw('b_radar', skin(tc), .62, .95, .82, -.75, .6).raw('b_solar', skin(tc), .8, -1.0, .78, .78, 2.4).cyl(.5, .5, .05, 16, tc, 0, 1.66, 0, null, 2.4);
       if (lv >= 3) m.raw('b_ant', skin(tc), .42, 0, 1.6, 0).sph(.16, K.lumen, 0, 2.66, 0, 3).add(new THREE.TorusGeometry(.72, .035, 6, 28), K.lumen, 0, 1.95, 0, [H, 0, 0], 2.8);
       return m; },

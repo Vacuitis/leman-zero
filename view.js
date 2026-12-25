@@ -11,7 +11,7 @@ const PITCH = 0.96, FOV = 32;
 let rim, hemi, groundM, rockM, matT, style = 'dusk', sunOff = [-34, 46, 22], glowK = 1;
 const STYLES = {
   neon: { n: 'Néon de nuit', hemi: [0x6f86ff, 0x2a1440, .95], sun: [0xaec4ff, 1.35], off: [-30, 50, 18], bg: 0x05040c, exp: 1.3, tint: .5, glow: 2.6 },
-  edge: { n: 'Néon animé', hemi: [0x52d6ff, 0x6a1a78, .95], sun: [0xcfe8ff, 1.75], rim: [0xff2d9a, 1.9], off: [-30, 44, 20], bg: 0x04030b, exp: 1.25, tint: .5, glow: 1.5, halo: .5, toon: 1, ink: 1, sat: 1.4, rain: 1, wet: 1 },
+  edge: { n: 'Néon animé', hemi: [0x7fdcff, 0x8a2a98, 1.45], sun: [0xdcecff, 2.3], rim: [0xff2d9a, 1.7], off: [-30, 44, 20], bg: 0x0a0716, exp: 1.32, tint: .85, glow: 1.25, halo: .45, toon: 1, ink: 1, sat: 1.35, rain: 1, wet: 1 },
   dusk: { n: 'Crépuscule', hemi: [0xd9c8ff, 0x3a2440, 1.2], sun: [0xffab6e, 2.9], off: [-52, 26, 16], bg: 0x1a0d1c, exp: 1.2, tint: 1, glow: 1.1 },
   toon: { n: 'Bande dessinée', hemi: [0xffffff, 0x6a5a80, 1.5], sun: [0xffffff, 2.2], off: [-30, 48, 24], bg: 0x151022, exp: 1.05, tint: 1.25, glow: .8, toon: 1 },
 };
