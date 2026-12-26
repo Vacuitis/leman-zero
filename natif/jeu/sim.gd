@@ -1182,11 +1182,23 @@ func _perm(s: int) -> void:
 	if o.troupe and file_c == 0 and money[s] >= T[f.troops[0]].cost + 150: train(s, f.troops[0])
 	if o.engin and file_u == 0 and money[s] >= T[f.moto].cost + 300: train(s, f.moto)
 
-func ordre_perm(s: int, quoi: String) -> void:
+func ordre_perm(s: int, quoi: String, v = null) -> void:
 	if s >= perm.size(): return
 	var o: Dictionary = perm[s]
-	if quoi == "tour": o.tour = 0 if o.tour > 0 else 3
-	else: o[quoi] = not o[quoi]
+	if quoi == "tour": o.tour = int(v) if v != null else (0 if o.tour > 0 else 3)
+	else: o[quoi] = bool(v) if v != null else not o[quoi]
+
+# Pose un bâtiment au mieux près du Noyau (ordre vocal). Renvoie "" ou la raison du refus.
+func bati_auto(s: int, tt: String) -> String:
+	var w := why_not(s, tt)
+	if w != "": return w
+	for e in ents:
+		if e.s == s and e.isb and e.t == "noyau":
+			var p = spot(s, tt, e.x, e.y, 11, true)
+			if p == null: p = spot(s, tt, e.x, e.y, 11, false)
+			if p == null: return "Pas de place près de la base"
+			return place(s, tt, p.x, p.y)
+	return "Plus de Noyau"
 
 func repair(s: int, id: int) -> void:
 	var b = map.get(id)

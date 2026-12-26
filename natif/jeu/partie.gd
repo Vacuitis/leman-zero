@@ -21,6 +21,8 @@ var S: Sim
 var monde: Monde
 var cam: CamRTS
 var sons: Sons
+var voix: Voix
+var groupes: Array = [[], []]      # deux groupes d'armée pour les ordres vocaux
 var hud: Hud
 var opts := {}
 var E := 2.0
@@ -126,6 +128,11 @@ func _ready() -> void:
 	_fantome()
 	sons = Sons.new()
 	add_child(sons)
+	voix = Voix.new()
+	add_child(voix)
+	voix.entendu.connect(_voix)
+	voix.etat.connect(func(m: String) -> void: hud.dit(m))
+	if OS.get_environment("LZ_VOIX") != "": get_tree().create_timer(2.0).timeout.connect(func() -> void: _voix(OS.get_environment("LZ_VOIX")))
 	hud = Hud.new()
 	hud.partie = self
 	add_child(hud)
@@ -1302,6 +1309,92 @@ func _unhandled_input(e: InputEvent) -> void:
 			for k in touche: touche[k].seul = false
 
 # ---------- actions venues de l'interface ----------
+# ---------- ordres vocaux ----------
+func _armee() -> Array:
+	var l: Array = []
+	for e in S.ents:
+		if e.s == moi and not e.isb and e.hp > 0 and e.t != "drone" and e.t != "explo": l.append(e.id)
+	l.sort()
+	return l
+
+func _groupe(g: int) -> Array:
+	var tous := _armee()
+	if g <= 0: return tous
+	var pris := {}
+	for k in 2:
+		groupes[k] = (groupes[k] as Array).filter(func(id): return id in tous)
+		for id in groupes[k]: pris[id] = true
+	for id in tous:
+		if not pris.has(id): (groupes[0] if groupes[0].size() <= groupes[1].size() else groupes[1]).append(id)
+	return groupes[g - 1]
+
+func _lieu(dir: String) -> Vector2:
+	var N := float(S.N)
+	var m := {"n": Vector2(0.5, 0.14), "s": Vector2(0.5, 0.86), "o": Vector2(0.14, 0.5), "e": Vector2(0.86, 0.5), "c": Vector2(0.5, 0.5), "no": Vector2(0.16, 0.16), "ne": Vector2(0.84, 0.16), "so": Vector2(0.16, 0.84), "se": Vector2(0.84, 0.84)}
+	if m.has(dir): return m[dir] * N
+	var ici := Vector2(S.start[moi].x, S.start[moi].y)
+	if dir == "base": return ici
+	var best := ici
+	var bd := 1e9
+	for s in S.n:
+		if s == moi or S.dead[s] != 0: continue
+		var p := Vector2(S.start[s].x, S.start[s].y)
+		if p.distance_to(ici) < bd:
+			bd = p.distance_to(ici)
+			best = p
+	return best
+
+func _voix(texte: String) -> void:
+	if fini or S == null: return
+	hud.dit("« %s »" % texte, true)
+	var cs := Voix.comprend(texte)
+	if cs.is_empty():
+		hud.dit("Ordre non compris. Exemples : « groupe un au nord », « trois tourelles », « tout le monde attaque »")
+		return
+	ordre(_voix_fait.bind(cs))
+
+# Exécuté entre deux pas des règles.
+func _voix_fait(cs: Array) -> void:
+	var noms := {"n": "nord", "s": "sud", "o": "ouest", "e": "est", "c": "centre", "no": "nord-ouest", "ne": "nord-est", "so": "sud-ouest", "se": "sud-est", "base": "base", "ennemi": "base ennemie"}
+	for c in cs:
+		match c.k:
+			"pause":
+				if not pause: action("pause")
+			"cam": action("base")
+			"groupes":
+				var tous := _armee()
+				groupes = [[], []]
+				for i in tous.size(): groupes[i % 2].append(tous[i])
+				hud.dit("Deux groupes : %d et %d unités" % [groupes[0].size(), groupes[1].size()])
+			"halte":
+				var ids := _groupe(c.g).duplicate()
+				S.order(moi, ids, "stop")
+				hud.dit("Halte")
+			"va":
+				var ids: Array = []
+				if c.g == -1:
+					var com = S.commando(moi)
+					if com != null: ids = [com.id]
+				else: ids = _groupe(c.g).duplicate()
+				if ids.is_empty():
+					hud.dit("Aucune unité pour cet ordre")
+					continue
+				var p := _lieu(c.dir)
+				var k: String = "amove" if c.att else "move"
+				S.order(moi, ids, k, p.x, p.y)
+				marque(p.x, p.y, 1.4, Color(1.0, 0.75, 0.2) if c.att else Color(0.3, 1.0, 0.5), 1.2)
+				hud.dit("%s : %s vers %s (%d unités)" % ["Commando" if c.g == -1 else ("Armée" if c.g == 0 else "Groupe %d" % c.g), "assaut" if c.att else "marche", noms.get(c.dir, c.dir), ids.size()])
+			"perm":
+				var q: String = c.q
+				var v = c.n if q == "tour" else c.v
+				S.ordre_perm(moi, q, v)
+				if q == "tour": hud.dit("Ordre permanent : %d tourelle(s) autour de la base dès que possible" % c.n if c.n > 0 else "Ordre des tourelles annulé")
+				else: hud.dit("Ordre permanent « %s » : %s" % [{"troupe": "troupes en continu", "engin": "engins en continu", "repare": "réparer tout seul"}[q], "activé" if c.v else "arrêté"])
+			"bati":
+				var t: String = c.t
+				var w := S.bati_auto(moi, t)
+				hud.dit(Sim.T[t].n + (" : mise en chantier" if w == "" else " : " + w))
+
 func action(k: String, arg = null) -> void:
 	if fini and k != "menu": return
 	if sons != null: sons.joue("clic", null, -4.0, 0.03)
@@ -1320,6 +1413,8 @@ func action(k: String, arg = null) -> void:
 			hud.montre_pause(false)
 			ordre(func() -> void: S.giveup(moi))
 			hud.dit("Autodestruction de la base engagée", true)
+		"micro":
+			voix.ecoute()
 		"son":
 			sons.regle(not sons.actif)
 			hud.b_son.text = "Son : " + ("oui" if sons.actif else "non")

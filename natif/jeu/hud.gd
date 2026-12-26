@@ -350,6 +350,7 @@ func _maj_actions(S: Sim, moi: int) -> void:
 	else: a.append(["base", "Commando\n%d s" % maxi(0, int(S.resp[moi] - S.t)), Color(0.4, 0.4, 0.45)])
 	a.append(["assaut", "Ordre :\nassaut" if partie.assaut else "Ordre :\nmarche", or_ if partie.assaut else CYAN])
 	a.append(["zone", "Zone" if partie.mode != "zone" else "Trace\nla zone", CYAN if partie.mode != "zone" else or_])
+	a.append(["micro", "Micro", Color(0.7, 0.4, 1.0)])
 	a.append(["armee", "Armée", CYAN])
 	a.append(["base", "Base", CYAN])
 	a.append(["pause", "Pause", CYAN])
