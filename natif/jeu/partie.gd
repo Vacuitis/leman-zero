@@ -280,8 +280,8 @@ func lampe(parent: Node3D, pos: Vector3, col: Color, portee := 8.0, energie := 2
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = col
-	l.omni_range = portee
-	l.light_energy = energie
+	l.omni_range = portee * 0.85      # portée réduite : les lampes sont l'effet le plus coûteux mesuré (un tiers de l'image)
+	l.light_energy = energie * 1.15
 	l.omni_attenuation = 1.3
 	parent.add_child(l)
 	return l
@@ -876,7 +876,7 @@ func _vu(x: float, y: float) -> bool:
 	return Vmoi[clampi(int(y), 0, N - 1) * N + clampi(int(x), 0, N - 1)] == 1
 
 func eclair(p: Vector3, col: Color, portee: float, energie: float, duree: float) -> void:
-	if n_eclairs >= (6 if qualite == 2 else 3): return
+	if n_eclairs >= [1, 2, 4][qualite]: return    # chaque éclair est une lampe de plus à calculer sur tout ce qu'il touche
 	n_eclairs += 1
 	var l := OmniLight3D.new()
 	l.position = p
@@ -1183,6 +1183,9 @@ func regle_qualite(q: int) -> void:
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]
 	monde.env.glow_enabled = q >= 1
 	monde.soleil.shadow_enabled = q >= 1
+	monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	monde.soleil.directional_shadow_max_distance = 120.0 if q == 2 else 80.0
+	for l in get_tree().get_nodes_in_group("lampes_deco"): (l as Node3D).visible = q >= 1
 	pluie.amount = [800, 1600, 2600][q]
 	hud_sale = true
 
@@ -1588,6 +1591,16 @@ func _capture() -> void:
 	var ex := OS.get_environment("LZ_EXP")
 	if ex == "sansombre": monde.soleil.shadow_enabled = false
 	if ex == "ortho": monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	if ex == "sanslueur": monde.env.glow_enabled = false
+	if ex == "sanspluie": pluie.visible = false
+	if ex == "sansmsaa": get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	if ex == "sanslampes":
+		var pile: Array = [self]
+		while not pile.is_empty():
+			var x: Node = pile.pop_back()
+			for c in x.get_children(): pile.append(c)
+			if x is OmniLight3D or x is SpotLight3D: (x as Light3D).visible = false
+	if ex == "solsimple": monde.mat_sol.set_shader_parameter("simple", true)
 	if ex == "sansdecor":
 		for d in monde.decor: (d.n as Node3D).visible = false
 	if ex == "sansunites":
@@ -1610,6 +1623,6 @@ func _capture() -> void:
 			_tape(Vector2(xy[0], xy[1]))
 		print("essai ", q, " sel=", sel, " selb=", selb, " mode=", mode, " pose=", pose_ok, " lumen=", int(S.money[moi]))
 	await get_tree().create_timer(attente).timeout
-	print("images/s ", ips, " pas ", pas_ms, " ms, entités ", S.ents.size(), " tick ", S.tick, " majs ", hud.n_maj, " tache ", tache, " acc ", acc, " triangles ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " appels ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objets ", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	print("images/s ", ips, " pas ", pas_ms, " ms, entités ", S.ents.size(), " tick ", S.tick, " majs ", hud.n_maj, " tache ", tache, " acc ", acc, " triangles ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " appels ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objets ", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), " gpu_ms ", RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), " cpu_ms ", RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()))
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("LZ_SHOT"))
 	get_tree().quit()

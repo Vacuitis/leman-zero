@@ -341,7 +341,8 @@ func _decor() -> void:
 		var o := OmniLight3D.new()
 		o.light_color = Color(1.0, 0.72, 0.4)
 		o.light_energy = 3.0
-		o.omni_range = 11.0
+		o.omni_range = 9.5
+		o.add_to_group("lampes_deco")
 		o.position = Vector3(0, 5.2, 0)
 		l.add_child(o)
 	print("décor : ", decor_case.size(), " cases garnies, ", nb_roc, " rochers")
@@ -424,7 +425,8 @@ func _quartiers() -> void:
 		var o := OmniLight3D.new()
 		o.light_color = Ville.LUEURS[quartiers.find(comp) % 3]
 		o.light_energy = 3.0
-		o.omni_range = 14.0
+		o.omni_range = 12.0
+		o.add_to_group("lampes_deco")
 		o.position = w(cx + 0.5, cy + 0.5, 5.0)
 		mi.add_child(o)
 		if n_ens < 6:
@@ -490,7 +492,8 @@ func _lieux() -> void:
 		var o := OmniLight3D.new()
 		o.light_color = violet
 		o.light_energy = 4.0
-		o.omni_range = 10.0
+		o.omni_range = 8.5
+		o.add_to_group("lampes_deco")
 		o.position = Vector3(0, 2.6, 0)
 		r.add_child(o)
 		var l := Label3D.new()
@@ -576,7 +579,8 @@ func _cristaux() -> void:
 		var o := OmniLight3D.new()
 		o.light_color = CYAN
 		o.light_energy = 2.2
-		o.omni_range = 9.0
+		o.omni_range = 7.5
+		o.add_to_group("lampes_deco")
 		o.position = w(f.x, f.y, 2.2)
 		add_child(o)
 	maj_cristaux()
