@@ -25,6 +25,8 @@ jobs:
           npm init -y >/dev/null
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap init "Léman Zéro" ch.lemanzero.jeu --web-dir www
+          # l'interface ne doit pas passer sous la barre d'état du téléphone
+          node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f));c.android=Object.assign({},c.android,{adjustMarginsForEdgeToEdge:'force'});require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           npx cap add android
           # plein écran, paysage ou portrait libres, écran toujours allumé
           sed -i 's/android:theme="@style\/AppTheme.NoActionBarLaunch"/android:theme="@style\/AppTheme.NoActionBarLaunch" android:keepScreenOn="true"/' android/app/src/main/AndroidManifest.xml

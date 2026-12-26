@@ -285,7 +285,7 @@ $('bemp').onclick = () => { if (Z.cmd.empReady(S, ME)) startAim('emp'); else toa
 $('bult').onclick = () => startAim('ult');
 $('alert').onclick = () => { if (alertAt) { V.cam.x = alertAt.x; V.cam.y = alertAt.y; } $('alert').hidden = true; };
 $('hint').onclick = () => { opt.hints = false; store.set(OPT, JSON.stringify(opt)); toast('Conseils masqués. Tu peux les réafficher depuis la pause.'); };
-$('bpause').onclick = () => setPause(true);
+$('bpause').onclick = () => setPause(true); $('bpause2').onclick = () => setPause(true);
 $('pgo').onclick = () => setPause(false);
 $('pphoto').onclick = () => { setPause(false); $('hud').hidden = true; $('xphoto').hidden = false; };
 $('xphoto').onclick = () => { $('hud').hidden = false; $('xphoto').hidden = true; };
@@ -296,7 +296,7 @@ $('pink').onclick = () => { opt.ink = opt.ink === false; store.set(OPT, JSON.str
 $('pqual').onclick = () => { opt.quality = opt.quality ? 0 : 1; opt.perf = 0; V.setPerf(0); store.set(OPT, JSON.stringify(opt)); V.setQuality(opt.quality); pauseLabels(); };
 $('pstyle').onclick = () => { const k = Object.keys(V.STYLES); opt.style3 = k[(k.indexOf(opt.style3) + 1) % k.length]; store.set(OPT, JSON.stringify(opt)); V.setStyle(opt.style3); pauseLabels(); };
 let quitArm = 0;
-$('pquit').onclick = () => { if (performance.now() < quitArm) { store.del(KEY); toMenu(); } else { quitArm = performance.now() + 3000; $('pquit').textContent = 'Touche encore pour confirmer l’abandon'; } };
+$('pquit').onclick = () => { if (performance.now() < quitArm) { quitArm = 0; if (S && !S.over && !S.dead[ME] && !demo) { Z.cmd.giveup(S, ME); setPause(false); toast('Autodestruction enclenchée'); } else { store.del(KEY); toMenu(); } } else { quitArm = performance.now() + 3000; $('pquit').textContent = 'Touche encore pour confirmer l’abandon'; } };
 $('eagain').onclick = toMenu;
 
 /* ---------- carte réduite ---------- */

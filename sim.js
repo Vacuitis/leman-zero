@@ -477,6 +477,7 @@ const cmd = {
   // démanteler ses propres unités : elles disparaissent et rendent la moitié de leur prix (au prorata de leur état)
   scrap(S, s, ids) { let v = 0; for (const id of ids) { const u = S.map.get(id); if (!u || u.s !== s || T[u.t].b || u.hp <= 0) continue; v += Math.round(T[u.t].cost * 0.5 * u.hp / u.mhp); u.hp = 0; u.scrap = 1; } S.money[s] += v; if (v) S.ev.push({ k: 'scrap', s, v }); return v; },
   sell(S, s, id) { const b = S.map.get(id); if (!b || b.s !== s || !T[b.t].b || b.sold) return; for (const q of b.q) S.money[s] += def(q.t).cost; S.money[s] += Math.round(T[b.t].cost * 0.5 * b.hp / b.mhp); b.sold = 1; b.hp = 0; S.ev.push({ k: 'sell', x: b.x, y: b.y, s }); },
+  giveup(S, s) { if (!S.gu && !S.dead[s] && !S.over) S.gu = { s, t: S.t }; }, /* abandon : autodestruction de la base, bâtiment après bâtiment */
   ultReady: (S, s) => S.lv[s] >= 3 && !S.ult[s] && has(S, s, 'noyau'),
   ultFire(S, s, x, y) { // visable sur tout terrain déjà exploré ; tout le monde est averti
     if (!cmd.ultReady(S, s) || !S.exp[s][(y | 0) * S.N + (x | 0)]) return false;
@@ -541,6 +542,10 @@ function step(S) {
   if (S.res && !S.over && S.tick % 40 === 0) { const live = S.fac.map((_, i) => i).filter(i => !S.dead[i]);
     if (live.length > 1 && (t > 3000 || live.every(i => S.res[i] < 1))) { /* réserves vides, ou 50 minutes de jeu : mort subite */ if (!S.sd) { S.sd = t + 180; S.ev.push({ k: 'sdwarn' }); } else if (t >= S.sd) { const sc = i => S.ents.reduce((a, e) => a + (e.s === i ? e.hp : 0), 0); live.sort((a, b) => sc(b) - sc(a)); S.over = { win: live[0], t, sd: 1 }; S.ev.push({ k: 'over' }); } } }
   // morts
+  if (S.gu && !S.over && t >= S.gu.t) { const g = S.gu, mine = S.ents.filter(e => e.s === g.s && e.hp > 0 && T[e.t].b), b = mine.find(e => e.t !== 'noyau') || mine[0];
+    if (!b) { for (const e of S.ents) if (e.s === g.s) e.hp = 0; S.gu = null; }
+    else { const core = b.t === 'noyau', r = core ? 7 : (T[b.t].size || 1) / 2 + 2.6; for (const e of S.ents) if (e.s !== g.s) { const q = dist(b, e); if (q < r) hurt(S, e, (core ? 900 : 260) * (1 - 0.5 * q / r) * (T[e.t].b ? 0.5 : 1), null, g.s); }
+      S.ev.push({ k: 'boom', x: b.x, y: b.y, r: r * 0.8, s: g.s, big: 1 }); if (core) S.ev.push({ k: 'ult', s: g.s, x: b.x, y: b.y }); b.hp = 0; g.t = t + (core ? 0.1 : 0.35); if (core) for (const e of S.ents) if (e.s === g.s) e.hp = 0; } }
   if (S.ents.some(e => e.hp <= 0)) {
     for (const e of S.ents) if (e.hp <= 0) { S.map.delete(e.id); if (T[e.t].b) stamp(S, e, 0); }
     S.ents = S.ents.filter(e => e.hp > 0); S.pw = S.fac.map((_, s) => power(S, s));

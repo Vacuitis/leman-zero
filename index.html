@@ -23,7 +23,7 @@ button[aria-pressed=true]{background:var(--team);border-color:#fff;color:#080612
 #gl,#fx{position:absolute;inset:0;width:100%;height:100%;display:block}
 #fx{touch-action:none}
 #vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 50%,rgba(6,3,14,.6) 100%)}
-#top{position:absolute;top:0;left:0;right:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 6px 0 10px;background:var(--pan);border-bottom:1px solid var(--line);font-weight:600;font-size:15px;white-space:nowrap}
+#top{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;height:40px;display:flex;align-items:center;gap:10px;padding:0 6px 0 10px;background:var(--pan);border-bottom:1px solid var(--line);font-weight:600;font-size:15px;white-space:nowrap}
 #top span{display:flex;align-items:center;gap:5px}
 #top .gem{width:11px;height:11px;background:var(--lum);transform:rotate(45deg);box-shadow:0 0 8px var(--lum)}
 #top svg{width:14px;height:14px}
@@ -106,7 +106,7 @@ th{color:var(--dim);font-weight:600;font-size:12.5px}
     <div id="hint" hidden></div>
     <button id="alert" hidden></button>
     <div id="toast" hidden></div>
-    <div id="left"><button id="bbase">Base</button><button id="barmy">Armée</button><button id="bbox" aria-pressed="false">Zone</button></div>
+    <div id="left"><button id="bpause2">Pause</button><button id="bbase">Base</button><button id="barmy">Armée</button><button id="bbox" aria-pressed="false">Zone</button></div>
     <div id="right"><button id="bemp" hidden>IEM</button><button id="bult" hidden>Léviathan</button></div>
     <div id="selbar" hidden></div>
     <div id="confirm" hidden><span id="cwhy"></span><button id="cok">Valider</button><button id="cno">Annuler</button></div>
@@ -158,7 +158,7 @@ th{color:var(--dim);font-weight:600;font-size:12.5px}
   <button id="pqual" class="alt"></button>
   <button id="pink" class="alt"></button>
   <button id="pphoto" class="alt">Mode photo (cache les menus)</button>
-  <button id="pquit" class="alt">Abandonner la partie</button>
+  <button id="pquit" class="alt">Abandonner : autodestruction de la base</button>
 </div></div>
 
 <div id="end" class="ov" hidden><div>
