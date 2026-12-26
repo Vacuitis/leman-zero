@@ -28,7 +28,27 @@ jobs:
           npx cap add android
           # plein écran, paysage ou portrait libres, écran toujours allumé
           sed -i 's/android:theme="@style\/AppTheme.NoActionBarLaunch"/android:theme="@style\/AppTheme.NoActionBarLaunch" android:keepScreenOn="true"/' android/app/src/main/AndroidManifest.xml
+          # pas de cache web dans l'appli : les fichiers sont déjà dans le téléphone
+          rm -f www/sw.js
+          sed -i '/serviceWorker/d' www/index.html
+          # icône du jeu
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert ../icon-512.png -resize ${d#*:}x${d#*:} android/app/src/main/res/mipmap-${d%:*}/$n.png
+            done
+          done
           npx cap sync android
+      - name: Clé de signature stable (gardée hors du dépôt)
+        uses: actions/cache@v4
+        with:
+          path: app/cle.keystore
+          key: cle-android-v1
+      - name: Créer la clé si elle manque
+        run: |
+          cd app
+          [ -f cle.keystore ] || keytool -genkeypair -keystore cle.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.android && cp cle.keystore ~/.android/debug.keystore
       - name: Construire l'APK
         run: cd app/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
       - name: Publier
