@@ -1179,7 +1179,7 @@ func _pluie() -> void:
 func regle_qualite(q: int) -> void:
 	qualite = q
 	var vp := get_viewport()
-	vp.scaling_3d_scale = [0.6, 0.8, 1.0][q]
+	vp.scaling_3d_scale = [0.6, 0.8, 0.9][q]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]
 	monde.env.glow_enabled = q >= 1
 	monde.soleil.shadow_enabled = q >= 1
