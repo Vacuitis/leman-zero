@@ -310,10 +310,12 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		b.rotation.y = a
 		f.neons.append(b)
 	if t == "noyau":
-		var noyau: Node3D = (load(TPS + "level/geometry/models/core.glb") as PackedScene).instantiate()
-		var acc0: Array = []
-		_boite_aabb(noyau, Transform3D(), acc0)
-		var a: AABB = acc0[0]
+		# Réacteur fondu d'avance en un seul objet (30 appels de dessin au lieu de 647) : voir outils/fond_noyau.gd.
+		var noyau := Node3D.new()
+		var nm := MeshInstance3D.new()
+		nm.mesh = load("res://jeu/noyau_fondu.res")
+		noyau.add_child(nm)
+		var a := AABB(Vector3(-52.80641, -31.1938, -52.85908), Vector3(96.5502, 51.52205, 107.1602))   # boîte du modèle d'origine, pour garder la même taille
 		var e := 7.4 / maxf(a.size.x, a.size.z)
 		noyau.scale = Vector3.ONE * e
 		noyau.position = Vector3(-a.get_center().x * e, -a.position.y * e - 3.2 * e, -a.get_center().z * e)
@@ -571,7 +573,9 @@ func _unite(t: String, s: int, couleur = null) -> Dictionary:
 		ap = Anims.equipe(m)
 		f.humain = true
 		f.haut = 1.9 * e
-		if t == "percerail" or d.req == "lv2": _teinte(m, col, 0.35, _cache_teinte("h2" + fac))
+		var marque_f: bool = t == "percerail" or d.req == "lv2"
+		if not Fonte.humain(m, HUMAIN[fac] + ("2" + fac if marque_f else ""), col, 0.35 if marque_f else 0.0):
+			if marque_f: _teinte(m, col, 0.35, _cache_teinte("h2" + fac))
 		var sk: Skeleton3D = _trouve(m, "Skeleton3D")
 		if sk:
 			var os := sk.find_bone("RightHand")
@@ -1561,6 +1565,13 @@ func _capture() -> void:
 		cam.dist = v[3]
 		cam.lacet = v[4]
 		cam.tangage = v[5]
+	var ex := OS.get_environment("LZ_EXP")
+	if ex == "sansombre": monde.soleil.shadow_enabled = false
+	if ex == "ortho": monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	if ex == "sansdecor":
+		for d in monde.decor: (d.n as Node3D).visible = false
+	if ex == "sansunites":
+		for id in vus: (vus[id].n as Node3D).visible = false
 	var attente := float(OS.get_environment("LZ_ATTENTE")) if OS.get_environment("LZ_ATTENTE") != "" else 3.0
 	for q in OS.get_environment("LZ_TAPS").split(";", false):
 		await get_tree().create_timer(0.5).timeout
