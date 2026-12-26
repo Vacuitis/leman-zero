@@ -33,11 +33,7 @@ jobs:
           sed -i '/serviceWorker/d' www/index.html
           # icône du jeu
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              convert ../icon-512.png -resize ${d#*:}x${d#*:} android/app/src/main/res/mipmap-${d%:*}/$n.png
-            done
-          done
+          cp -r ../outils/android/mipmap-* android/app/src/main/res/
           npx cap sync android
       - name: Clé de signature stable (gardée hors du dépôt)
         uses: actions/cache@v4
