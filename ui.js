@@ -27,7 +27,10 @@ function mNote(f, t, dur, type, vol, cut, att, echo) { const o = AC.createOscill
 function mHit(t, dur, vol, type, freq) { const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); s.buffer = MU.nz; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f).connect(g).connect(MU.out); s.start(t, Math.random() * .5, dur + .02); }
 function mKick(t, vol) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .14); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(g).connect(MU.out); o.start(t); o.stop(t + .3); }
 function musicTick() {
-  if (!AC || AC.state !== 'running') return; if (!MU.out) musicInit(); const on = opt.music !== false && opt.sound && !demo && S && !S.over, T16 = 60 / 98 / 4, nowA = AC.currentTime;
+  if (!AC || AC.state !== 'running') return; if (!MU.out) musicInit();
+  if (!MU.rain) { const sr = AC.createBufferSource(), hp = AC.createBiquadFilter(), lp = AC.createBiquadFilter(); sr.buffer = MU.nz; sr.loop = true; hp.type = 'highpass'; hp.frequency.value = 900; lp.type = 'lowpass'; lp.frequency.value = 6500; MU.rain = AC.createGain(); MU.rain.gain.value = 0; sr.connect(hp).connect(lp).connect(MU.rain).connect(AC.destination); sr.start(); } // pluie : bruit filtré en boucle
+  MU.rain.gain.setTargetAtTime(opt.sound && !demo && S && !S.over && V.STYLES[opt.style3].rain ? (paused ? .012 : .03) : 0, AC.currentTime, .6);
+  const on = opt.music !== false && opt.sound && !demo && S && !S.over, T16 = 60 / 98 / 4, nowA = AC.currentTime;
   MU.out.gain.setTargetAtTime(on ? (paused ? .25 : .5) : 0, nowA, .4); if (!on) { MU.next = 0; return; }
   MU.heat *= Math.exp(-(nowA - MU.last) / 7); MU.last = nowA; MU.lvl += (Math.min(1, MU.heat) - MU.lvl) * .15; const L = paused ? 0 : MU.lvl; if (!MU.next) { MU.next = nowA + .06; MU.step = 0; } else if (MU.next < nowA) { const k = Math.ceil((nowA + .05 - MU.next) / T16); MU.step += k; MU.next += k * T16; } // en retard (téléphone occupé) : on saute des notes sans perdre la mesure
   while (MU.next < nowA + .4) { const s = MU.step, t = MU.next, bar = (s >> 4) & 3, ch = CHORDS[bar], b = s & 15;
