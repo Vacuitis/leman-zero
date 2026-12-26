@@ -187,7 +187,7 @@ function create(o) {
   const S = { v: 3, n, seed: o.seed | 0, rs: o.seed | 0, N: o.N || SIZE[n], t: 0, tick: 0, nid: 1, ents: [], proj: [], over: null, dead: fill(0),
     fac: o.fac || Object.keys(FACTIONS).slice(0, n), lvl, auto: o.auto || sides.map(s => s ? lvl : null),
     money: fill(1300), inc: fill(1), up: sides.map(() => ({})), emp: fill(0), lv: fill(1), ult: fill(0), strikes: [], st: sides.map(() => ({ kill: 0, lost: 0, lum: 0, made: 0, razed: 0 })), ai: fill(null) };
-  S.res = fill(RES); genMap(S); init(S); S.tide = Math.round((n > 2 ? 400 : 230) + rnd(S) * 80); // la marée de lumen arrive une fois par partie
+  S.res = fill(RES + (n - 2) * 50); genMap(S); init(S); /* réserve : 100 places en duel, 150 à trois camps, 200 à quatre */ S.tide = Math.round((n > 2 ? 400 : 230) + rnd(S) * 80); // la marée de lumen arrive une fois par partie
   S.auto.forEach((l, s) => { if (l) { S.ai[s] = { l, next: s * 0.13, wave: 0, seen: {}, seenB: {}, gv: 0, razed: {} }; S.inc[s] = LEVELS[l].inc; } S.inc[s] *= FACTIONS[S.fac[s]].eco || 1; });
   for (const s of sides) {
     const p = S.start[s], b = addBuilding(S, s, 'noyau', p.x - 1, p.y - 1, true);
