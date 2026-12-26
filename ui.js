@@ -16,8 +16,35 @@ let AC = null, lastShot = 0;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } else if (AC.state === 'suspended') AC.resume(); }
 function tone(f0, f1, dur, type, vol, delay) { const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .02); }
 function noise(dur, vol, freq) { const n = AC.sampleRate * dur | 0, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; s.buffer = b; g.gain.value = vol; s.connect(f).connect(g).connect(AC.destination); s.start(); }
+/* ---------- musique générée par le code : aucune piste enregistrée, tout est calculé note par note ----------
+   Quatre accords en la mineur tournent en boucle. Une nappe tient toujours ; la basse, l'arpège puis la batterie
+   entrent à mesure que le combat chauffe (heat monte à chaque tir entendu et retombe en quelques secondes). */
+const MU = { on: false, heat: 0, lvl: 0, step: 0, next: 0, timer: 0, out: null, nz: null, last: 0 };
+const CHORDS = [[57, 60, 64, 69], [53, 57, 60, 65], [48, 55, 60, 64], [55, 59, 62, 67]], hz = m => 440 * 2 ** ((m - 69) / 12);
+function musicInit() { const c = AC.createDynamicsCompressor(); c.threshold.value = -18; c.ratio.value = 4; MU.out = AC.createGain(); MU.out.gain.value = 0; MU.fx = AC.createDelay(1); MU.fx.delayTime.value = .47; const fb = AC.createGain(); fb.gain.value = .32; MU.fx.connect(fb).connect(MU.fx); MU.fx.connect(MU.out); MU.out.connect(c).connect(AC.destination);
+  const n = AC.sampleRate, b = AC.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; MU.nz = b; }
+function mNote(f, t, dur, type, vol, cut, att, echo) { const o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter(); o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.setValueAtTime(cut, t); fl.Q.value = 2; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(fl).connect(g); g.connect(MU.out); if (echo) g.connect(MU.fx); o.start(t); o.stop(t + dur + .05); }
+function mHit(t, dur, vol, type, freq) { const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); s.buffer = MU.nz; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f).connect(g).connect(MU.out); s.start(t, Math.random() * .5, dur + .02); }
+function mKick(t, vol) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .14); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(g).connect(MU.out); o.start(t); o.stop(t + .3); }
+function musicTick() {
+  if (!AC || AC.state !== 'running') return; if (!MU.out) musicInit(); const on = opt.music !== false && opt.sound && !demo && S && !S.over, T16 = 60 / 98 / 4, nowA = AC.currentTime;
+  MU.out.gain.setTargetAtTime(on ? (paused ? .25 : .5) : 0, nowA, .4); if (!on) { MU.next = 0; return; }
+  MU.heat *= Math.exp(-(nowA - MU.last) / 7); MU.last = nowA; MU.lvl += (Math.min(1, MU.heat) - MU.lvl) * .15; const L = paused ? 0 : MU.lvl; if (!MU.next) { MU.next = nowA + .06; MU.step = 0; } else if (MU.next < nowA) { const k = Math.ceil((nowA + .05 - MU.next) / T16); MU.step += k; MU.next += k * T16; } // en retard (téléphone occupé) : on saute des notes sans perdre la mesure
+  while (MU.next < nowA + .4) { const s = MU.step, t = MU.next, bar = (s >> 4) & 3, ch = CHORDS[bar], b = s & 15;
+    if (b === 0) for (const m of ch) { mNote(hz(m), t, T16 * 17, 'sawtooth', .04, 500 + L * 900, .5); mNote(hz(m) * 1.006, t, T16 * 17, 'sawtooth', .032, 500 + L * 900, .6); }
+    if (L > .12 && (b & 1) === 0) mNote(hz(ch[0] - 24 + ((b & 7) === 6 ? 12 : 0)), t, T16 * 1.8, 'sawtooth', .09 + L * .05, 260 + L * 500, .01);
+    if (L > .22) { const k = [0, 1, 2, 3, 2, 1, 2, 3][b & 7], up = (s >> 3) & 1 ? 12 : 0; mNote(hz(ch[k] + 12 + up), t, T16 * 1.4, 'square', .02 + L * .035, 1200 + L * 2600, .005, 1); }
+    if (L > .3 && (b & 1) === 0) mHit(t, .04, .03 + L * .04, 'highpass', 7000);
+    if (L > .45 && (b & 3) === 0) mKick(t, .28 + L * .2);
+    if (L > .55 && (b & 7) === 4) mHit(t, .16, .1 + L * .1, 'bandpass', 1900);
+    if (L > .8 && (b === 14 || b === 15)) mHit(t, .05, .09, 'bandpass', 2600);
+    MU.step++; MU.next += T16; }
+}
+setInterval(musicTick, 60);
+window.LZdbg = { MU, get AC() { return AC; } }; // pour les tests automatiques
 function snd(k) {
   if (!opt.sound || !AC || AC.state !== 'running' || demo) return;
+  if (k !== 'ui' && k !== 'ok' && k !== 'err') MU.heat = Math.min(1.6, MU.heat + (k === 'ult' || k === 'bigboom' ? .5 : k === 'alert' || k === 'siren' ? .3 : .07));
   if (k === 'ui') tone(900, 700, .05, 'square', .04);
   else if (k === 'ok') { tone(520, 520, .09, 'triangle', .1); tone(780, 780, .14, 'triangle', .1, .09); }
   else if (k === 'err') tone(160, 110, .16, 'sawtooth', .07);
@@ -55,7 +82,7 @@ function save() { if (!S || demo || S.over) return; store.set(KEY, JSON.stringif
 function loadSaved(raw) { try { const o = typeof raw === 'string' ? JSON.parse(raw) : raw, st = Z.load(o.sim); if (st.over || st.auto[0]) return false; begin(st, o.cam); return true; } catch (e) { return false; } }
 function toMenu() { $('pause').hidden = $('end').hidden = true; $('menu').hidden = false; $('resume').hidden = !store.get(KEY); startDemo(); }
 function setPause(p) { if (demo || !S || S.over) return; paused = p; $('pause').hidden = !p; if (p) { save(); $('pinfo').textContent = `Carte n° ${S.seed >>> 0} · ${S.n - 1} adversaire${S.n > 2 ? 's' : ''} · ${Z.LEVELS[S.lvl].n}. La partie est enregistrée.`; pauseLabels(); } else audio(); }
-function pauseLabels() { $('psound').textContent = 'Son : ' + (opt.sound ? 'activé' : 'coupé'); $('phint').textContent = 'Conseils : ' + (opt.hints ? 'affichés' : 'masqués'); $('pstyle').textContent = 'Style visuel : ' + V.STYLES[opt.style3].n + ' (toucher pour changer)'; $('pqual').textContent = 'Graphismes : ' + (opt.quality ? 'qualité haute (ombres)' : 'rapides (sans ombres)'); $('pquit').textContent = 'Abandonner la partie'; }
+function pauseLabels() { $('pmusic').textContent = 'Musique : ' + (opt.music === false ? 'coupée' : 'activée'); $('psound').textContent = 'Son : ' + (opt.sound ? 'activé' : 'coupé'); $('phint').textContent = 'Conseils : ' + (opt.hints ? 'affichés' : 'masqués'); $('pstyle').textContent = 'Style visuel : ' + V.STYLES[opt.style3].n + ' (toucher pour changer)'; $('pqual').textContent = 'Graphismes : ' + (opt.quality ? 'qualité haute (ombres)' : 'rapides (sans ombres)'); $('pquit').textContent = 'Abandonner la partie'; }
 function finish() {
   const win = S.over.win === ME; store.del(KEY); $('end').hidden = false; $('hud').hidden = true;
   $('etitle').textContent = win ? 'Victoire' : 'Défaite'; $('etext').textContent = (win ? 'Le fond du lac est à toi.' : 'Ton dernier bâtiment est tombé.') + ` Durée : ${clock(S.t)}. Carte n° ${S.seed >>> 0}.`;
@@ -238,6 +265,7 @@ $('bpause').onclick = () => setPause(true);
 $('pgo').onclick = () => setPause(false);
 $('pphoto').onclick = () => { setPause(false); $('hud').hidden = true; $('xphoto').hidden = false; };
 $('xphoto').onclick = () => { $('hud').hidden = false; $('xphoto').hidden = true; };
+$('pmusic').onclick = () => { opt.music = opt.music === false; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('psound').onclick = () => { opt.sound = !opt.sound; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('phint').onclick = () => { opt.hints = !opt.hints; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('pqual').onclick = () => { opt.quality = opt.quality ? 0 : 1; store.set(OPT, JSON.stringify(opt)); V.setQuality(opt.quality); pauseLabels(); };
