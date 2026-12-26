@@ -369,3 +369,4 @@ const boot = d => { toMenu(); if (d && d.sim && loadSaved(d)) setPause(true); re
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 window.Game = { get S() { return S; }, ui, opt, newGame, tap, setPause };
 }
+{ const l = document.getElementById('load'); if (l) l.remove(); }
