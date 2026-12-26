@@ -20,6 +20,7 @@ const ENGINS := {
 var S: Sim
 var monde: Monde
 var cam: CamRTS
+var sons: Sons
 var hud: Hud
 var opts := {}
 var E := 2.0
@@ -123,6 +124,8 @@ func _ready() -> void:
 	_marqueurs()
 	_pluie()
 	_fantome()
+	sons = Sons.new()
+	add_child(sons)
 	hud = Hud.new()
 	hud.partie = self
 	add_child(hud)
@@ -640,6 +643,7 @@ func _fil_boucle() -> void:
 		verrou.unlock()
 
 func _process(dt: float) -> void:
+	if sons != null and cam != null: sons.centre = cam.cible
 	if tache != -1:
 		verrou.lock()
 		var f := pas_fini
@@ -896,6 +900,7 @@ func rayon(de: Vector3, vers: Vector3, col: Color, ep := 0.09, duree := 0.16) ->
 	etincelles(vers, col, 6, 4.0)
 
 func explosion(p: Vector3, taille := 1.0) -> void:
+	if sons != null: sons.joue("explosion" if taille > 0.8 else "impact", p, 2.0 if taille > 1.4 else 0.0, 0.12)
 	eclair(p + Vector3(0, 1.5, 0), Color(1.0, 0.6, 0.25), 12.0 * taille + 6.0, 10.0, 0.6)
 	etincelles(p + Vector3(0, 0.3, 0), Color(1.0, 0.5, 0.1), int(26 * taille) + 10, 8.0 + 4.0 * taille)
 	var sp := SphereMesh.new()
@@ -950,6 +955,8 @@ func _evenement(q: Dictionary) -> void:
 		if f != null: h0 = f.haut * 0.6 + f.vol
 		var de := monde.w(q.x, q.y, h0)
 		var vers := monde.w(q.x2, q.y2, 3.2 if q.a2 == 1 else (1.6 if q.b2 == 1 else 1.0))
+		var w0: String = q.w
+		sons.joue("canon" if w0 in ["can", "mis", "pla"] else ("laser" if w0 in ["rail", "las", "volt", "bolt", "arc", "hack"] else ("choc" if w0 in ["bat", "chain", "kat", "flam", "ham"] else "tir")), de, -4.0)
 		var w: String = q.w
 		if w in MELEE: etincelles(vers, col, 5, 3.0)
 		elif w == "rail" or w == "las": rayon(de, vers, col.lerp(Color.WHITE, 0.4), 0.12 if w == "rail" else 0.08)
@@ -989,7 +996,9 @@ func _evenement(q: Dictionary) -> void:
 	elif k == "cash":
 		if q.s == moi: texte_flottant(monde.w(q.x, q.y, 2.0), "+%d" % q.v, Monde.CYAN)
 	elif k == "built":
-		if q.s == moi: hud.dit(Sim.T[q.t].n + " : construction terminée")
+		if q.s == moi:
+			hud.dit(Sim.T[q.t].n + " : construction terminée")
+			sons.joue("pose")
 	elif k == "ready":
 		pass
 	elif k == "level":
@@ -1005,7 +1014,9 @@ func _evenement(q: Dictionary) -> void:
 	elif k == "fixed":
 		if q.s == moi: hud.dit(Sim.T[q.t].n + " remis en état")
 	elif k == "respawn":
-		if q.s == moi: hud.dit("Le commando est de retour à la base", true)
+		if q.s == moi:
+			hud.dit("Le commando est de retour à la base", true)
+			sons.joue("charge")
 	elif k == "capa":
 		if q.s == moi or _vu(q.x, q.y):
 			marque(q.x, q.y, 3.0 if q.f == "crazy" else 1.2, COUL[q.f], q.d)
@@ -1291,6 +1302,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # ---------- actions venues de l'interface ----------
 func action(k: String, arg = null) -> void:
 	if fini and k != "menu": return
+	if sons != null: sons.joue("clic", null, -4.0, 0.03)
 	match k:
 		"pause":
 			pause = not pause
@@ -1306,6 +1318,9 @@ func action(k: String, arg = null) -> void:
 			hud.montre_pause(false)
 			ordre(func() -> void: S.giveup(moi))
 			hud.dit("Autodestruction de la base engagée", true)
+		"son":
+			sons.regle(not sons.actif)
+			hud.b_son.text = "Son : " + ("oui" if sons.actif else "non")
 		"qualite":
 			auto_q = false
 			regle_qualite((qualite + 2) % 3)

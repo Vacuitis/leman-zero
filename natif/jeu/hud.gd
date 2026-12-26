@@ -18,6 +18,7 @@ var info_sel: Label
 var cadre_zone: Panel
 var voile_pause: Control
 var voile_fin: Control
+var b_son: Button
 var b_qualite: Button
 var b_abandon: Button
 var onglet := 0
@@ -160,6 +161,8 @@ func _pause() -> void:
 	c.add_child(bouton("Reprendre", partie.action.bind("pause"), Vector2(360, 66)))
 	b_qualite = bouton("Qualité", partie.action.bind("qualite"), Vector2(360, 66))
 	c.add_child(b_qualite)
+	b_son = bouton("Son : oui", partie.action.bind("son"), Vector2(360, 66))
+	c.add_child(b_son)
 	b_abandon = bouton("Abandonner (autodestruction)", _abandon, Vector2(360, 66), Color(1, 0.3, 0.2))
 	c.add_child(b_abandon)
 	c.add_child(bouton("Enregistrer et quitter vers le menu", partie.action.bind("menu"), Vector2(360, 66)))
