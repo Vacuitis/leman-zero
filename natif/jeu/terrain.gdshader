@@ -5,6 +5,7 @@ uniform sampler2D sol_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D roc_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D roc_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
+uniform sampler2D ville_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brume0 : filter_linear, repeat_disable;
 uniform sampler2D brume1 : filter_linear, repeat_disable;
 uniform float melange = 1.0;
@@ -49,6 +50,7 @@ void fragment() {
 	pn /= (pn.x + pn.y + pn.z);
 	vec3 a_roc = texture(roc_a, pm.xz * 0.07).rgb * pn.y + texture(roc_a, pm.xy * 0.07).rgb * pn.z + texture(roc_a, pm.zy * 0.07).rgb * pn.x;
 	vec3 alb = mix(a_sol, a_roc * 0.9, roche);
+	alb = mix(alb, texture(ville_a, pm.xz * 0.16).rgb * vec3(0.62, 0.64, 0.74), smoothstep(0.2, 0.6, COLOR.b));
 	float humide = COLOR.g;
 	alb *= mix(1.0, 0.55, humide);
 	vec2 bu = pm.xz / taille + 0.5;

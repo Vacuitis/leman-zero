@@ -107,6 +107,10 @@ func _ready() -> void:
 		cam.cible = garde.cam[0]
 		cam.dist = garde.cam[1]
 		cam.lacet = garde.cam[2]
+	if OS.get_environment("LZ_VILLE") != "" and not monde.quartiers.is_empty():
+		var q: Array = monde.quartiers[int(OS.get_environment("LZ_VILLE")) % monde.quartiers.size()]
+		cam.cible = monde.w(q[q.size() / 2] % S.N, q[q.size() / 2] / S.N) * Vector3(1, 0, 1)
+		print("essai quartiers ", monde.quartiers.size(), " tailles ", monde.quartiers.map(func(c): return c.size()))
 	for L in monde.lieux:
 		var g := _unite("char", moi, Color(0.5, 0.1, 0.9))
 		(g.n as Node3D).position = Vector3(2.6, 0, 2.6)

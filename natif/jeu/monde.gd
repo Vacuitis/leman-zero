@@ -30,6 +30,8 @@ var alea := RandomNumberGenerator.new()
 var kit: Kit
 var qualite := 2
 var lieux: Array = []
+var ville := PackedByteArray()      # 1 = case de ville en ruine (prise sur les zones rocheuses)
+var quartiers: Array = []
 
 func prepare(sim: Sim) -> void:
 	S = sim
@@ -37,12 +39,15 @@ func prepare(sim: Sim) -> void:
 	alea.seed = S.graine + 77
 	kit = Kit.new("res://tiers/tps/level/geometry/models/props.glb")
 	_ambiance()
+	_villes()
 	_hauteurs()
 	_terrain()
 	_eau()
 	_decor()
 	_cristaux()
 	_lieux()
+	_quartiers()
+	_horizon()
 	maj_brouillard(true)
 
 # ---------- repères ----------
@@ -127,7 +132,8 @@ func _hauteurs() -> void:
 		for x in N:
 			var t := S.ter[y * N + x]
 			var v := 0.0
-			if t == 1: v = 2.3 + (br.get_noise_2d(x, y) + 1.0) * 1.3
+			if t == 1 and ville[y * N + x] == 1: v = 0.32
+			elif t == 1: v = 2.3 + (br.get_noise_2d(x, y) + 1.0) * 1.3
 			elif t == 2: v = -1.1
 			else: v = br.get_noise_2d(x * 2.3, y * 2.3) * 0.10
 			hc[y * N + x] = v
@@ -143,6 +149,7 @@ func _terrain() -> void:
 	mat_sol.set_shader_parameter("roc_a", _tex("dark_rock_02_diff_2k.jpg"))
 	mat_sol.set_shader_parameter("roc_n", _tex("dark_rock_02_nor_gl_2k.jpg"))
 	mat_sol.set_shader_parameter("bruit", load("res://tex/bruit.png"))
+	mat_sol.set_shader_parameter("ville_a", _tex("dirty_concrete_diff_1k.jpg"))
 	mat_sol.set_shader_parameter("taille", N * E)
 	var bord := 10
 	var pas := 12
@@ -168,12 +175,16 @@ func _dalle(cx: int, cy: int, lx: int, ly: int) -> void:
 			var n := Vector3(h(x - e, y) - h(x + e, y), 2 * e * E, h(x, y - e) - h(x, y + e)).normalized()
 			var roc := 0.0
 			var eau := 0.0
+			var vil := 0.0
 			for d in [Vector2(-0.3, -0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.3), Vector2(0.3, 0.3)]:
-				var tt := _ter(int(floor(x + d.x)), int(floor(y + d.y)))
-				if tt == 1: roc += 0.25
+				var qx := int(floor(x + d.x))
+				var qy := int(floor(y + d.y))
+				var tt := _ter(qx, qy)
+				if tt == 1 and qx >= 0 and qy >= 0 and qx < N and qy < N and ville[qy * N + qx] == 1: vil += 0.25
+				elif tt == 1: roc += 0.25
 				if tt == 2: eau += 0.25
 			roc = maxf(roc, clampf(hh / 2.2, 0.0, 1.0))
-			st.set_color(Color(roc, clampf(eau + clampf(-hh * 1.5, 0.0, 1.0), 0.0, 1.0), 0, 1))
+			st.set_color(Color(roc, clampf(eau + clampf(-hh * 1.5, 0.0, 1.0), 0.0, 1.0), vil, 1))
 			st.set_normal(n)
 			st.add_vertex(Vector3((x - N / 2.0) * E, hh, (y - N / 2.0) * E))
 	for j in ny - 1:
@@ -269,6 +280,7 @@ func _decor() -> void:
 			var t := _ter(x, y)
 			var dans := x >= 0 and y >= 0 and x < N and y < N
 			var i := y * N + x
+			if t == 1 and dans and ville[i] == 1: continue
 			if t == 1:
 				var bordure := _ter(x + 1, y) != 1 or _ter(x - 1, y) != 1 or _ter(x, y + 1) != 1 or _ter(x, y - 1) != 1
 				var p := alea.randf()
@@ -337,6 +349,111 @@ func degage(tx: int, ty: int, z: int) -> void:
 				for n in decor_case[i]: (n as Node3D).queue_free()
 				decor_case.erase(i)
 	decor = decor.filter(func(d): return is_instance_valid(d.n) and not (d.n as Node).is_queued_for_deletion())
+
+# ---------- villes désaffectées ----------
+# Une zone rocheuse sur deux devient un quartier en ruine : même obstacle pour le jeu, autre décor.
+func _villes() -> void:
+	ville.resize(N * N)
+	ville.fill(0)
+	var vu := PackedByteArray()
+	vu.resize(N * N)
+	var rang := 0
+	for i0 in N * N:
+		if S.ter[i0] != 1 or vu[i0] == 1: continue
+		var comp: Array = [i0]
+		vu[i0] = 1
+		var k := 0
+		var bord := false
+		while k < comp.size():
+			var i: int = comp[k]
+			k += 1
+			var x := i % N
+			var y := i / N
+			if x < 2 or y < 2 or x > N - 3 or y > N - 3: bord = true
+			for d in [1, -1, N, -N]:
+				var j: int = i + d
+				if j < 0 or j >= N * N or (d == 1 and x == N - 1) or (d == -1 and x == 0): continue
+				if S.ter[j] == 1 and vu[j] == 0:
+					vu[j] = 1
+					comp.append(j)
+		if comp.size() < 8 or comp.size() > 160 or bord: continue
+		rang += 1
+		if rang % 2 == 0: continue
+		for i in comp: ville[i] = 1
+		quartiers.append(comp)
+
+func _quartiers() -> void:
+	var n_ens := 0
+	for comp in quartiers:
+		var v := Ville.new(alea)
+		var pris := {}
+		var cx := 0.0
+		var cy := 0.0
+		for i in comp:
+			cx += i % N
+			cy += i / N
+		cx /= comp.size()
+		cy /= comp.size()
+		for i in comp:
+			if pris.has(i): continue
+			var x: int = i % N
+			var y: int = i / N
+			var bloc: bool = x < N - 1 and y < N - 1 and ville[i + 1] == 1 and ville[i + N] == 1 and ville[i + N + 1] == 1 and not pris.has(i + 1) and not pris.has(i + N) and not pris.has(i + N + 1)
+			if bloc and alea.randf() < 0.75:
+				for j in [i, i + 1, i + N, i + N + 1]: pris[j] = true
+				var p := w(x + 1.0, y + 1.0)
+				p.y = 0.3
+				v.immeuble(p, alea.randf_range(2.9, 3.5), 2 + alea.randi() % 3, alea.randf_range(-0.12, 0.12))
+				if alea.randf() < 0.3: v.enseigne_verticale(p + Vector3(1.9, 1.5, 1.9), alea.randf_range(2.5, 4.5), alea.randi() % 3)
+			else:
+				pris[i] = true
+				if alea.randf() < 0.6:
+					var p := w(x + 0.5, y + 0.5)
+					p.y = 0.3
+					v.debris(p, alea.randf() * TAU)
+		var mi := v.termine()
+		add_child(mi)
+		mi.visible = false
+		for k in 6: decor.append({"n": mi, "i": comp[(k * 7919) % comp.size()]})
+		var o := OmniLight3D.new()
+		o.light_color = Ville.LUEURS[quartiers.find(comp) % 3]
+		o.light_energy = 3.0
+		o.omni_range = 14.0
+		o.position = w(cx + 0.5, cy + 0.5, 5.0)
+		mi.add_child(o)
+		if n_ens < 6:
+			n_ens += 1
+			var l := Label3D.new()
+			l.text = Ville.MOTS[alea.randi() % Ville.MOTS.size()]
+			l.font_size = 120
+			l.pixel_size = 0.009
+			l.modulate = Ville.LUEURS[alea.randi() % 3] * 2.4
+			l.shaded = false
+			l.double_sided = true
+			l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			l.position = w(cx + 0.5, cy + 0.5, 9.5)
+			mi.add_child(l)
+
+# Silhouettes de tours au-delà des bords de la carte : la ville morte à l'horizon.
+func _horizon() -> void:
+	for cote in 4:
+		var v := Ville.new(alea)
+		for k in 11:
+			var u := (k + alea.randf()) / 11.0 * (N + 14) - 7
+			var prof := alea.randf_range(5.0, 9.0)
+			var x := u
+			var y := -prof
+			if cote == 1:
+				x = N + prof; y = u
+			elif cote == 2:
+				x = u; y = N + prof
+			elif cote == 3:
+				x = -prof; y = u
+			var p := Vector3((x - N / 2.0) * E, 2.6, (y - N / 2.0) * E)
+			v.immeuble(p, alea.randf_range(5.0, 8.0), 5 + alea.randi() % 7, alea.randf_range(-0.2, 0.2))
+		var mi := v.termine()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 # ---------- lieux gardés ----------
 func _lieux() -> void:
