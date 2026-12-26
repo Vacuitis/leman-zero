@@ -239,6 +239,11 @@ func _assombrit(n: Node) -> void:
 	for c in n.get_children(): _assombrit(c)
 
 # Copie d'un modèle Poly Haven, mise à la taille voulue (plus grande dimension horizontale, en mètres), posée au sol.
+# Le décor photoréaliste est très détaillé : vu de haut, on bascule plus tôt vers ses versions allégées.
+func _detail(n: Node, biais: float) -> void:
+	if n is GeometryInstance3D: (n as GeometryInstance3D).lod_bias = biais
+	for c in n.get_children(): _detail(c, biais)
+
 func modele(nom: String, taille: float, ombre := false) -> Node3D:
 	if not modeles.has(nom):
 		var sc := load(PH + nom + "/" + nom + ".gltf") as PackedScene
@@ -253,6 +258,7 @@ func modele(nom: String, taille: float, ombre := false) -> Node3D:
 	m.scale = Vector3.ONE * e
 	m.position = Vector3(-a.get_center().x * e, -a.position.y * e, -a.get_center().z * e)
 	_ombres(m, ombre)
+	_detail(m, 0.4)
 	if nom.begins_with("moon_rock"): _assombrit(m)
 	var r := Node3D.new()
 	r.add_child(m)

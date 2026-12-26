@@ -312,6 +312,11 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		noyau.position = Vector3(-a.get_center().x * e, -a.position.y * e - 3.2 * e, -a.get_center().z * e)
 		_sans_collision(noyau)
 		corps.add_child(noyau)
+		# Le réacteur pèse 384 000 triangles : pas d'ombre détaillée (un simple cylindre la remplace) et détail réduit plus tôt.
+		_ombres(noyau, false)
+		_detail(noyau, 0.3)
+		var om := cyl(corps, 3.3, 5.0, Vector3(0, 2.5, 0), mat_neon(col, 1.0), 2.4, true)
+		om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		lampe(corps, Vector3(0, 2.5, 0), Monde.CYAN, 14.0, 4.5)
 		lampe(corps, Vector3(0, 6.0, 0), col, 13.0, 2.5)
 		for k in 4: mat_lumineux(corps, Vector3(cos(k * PI / 2 + PI / 4), 0, sin(k * PI / 2 + PI / 4)) * L * 0.66 + Vector3(0, 0.15, 0), col, 4.6)
@@ -582,6 +587,10 @@ var _teintes := {}
 func _cache_teinte(k: String) -> Dictionary:
 	if not _teintes.has(k): _teintes[k] = {}
 	return _teintes[k]
+
+func _detail(n: Node, biais: float) -> void:
+	if n is GeometryInstance3D: (n as GeometryInstance3D).lod_bias = biais
+	for c in n.get_children(): _detail(c, biais)
 
 func _ombres(n: Node, oui: bool) -> void:
 	if n is GeometryInstance3D: (n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if oui else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
