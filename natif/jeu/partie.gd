@@ -72,7 +72,16 @@ func _ready() -> void:
 	if OS.get_environment("LZ_AUTO") != "":
 		o["auto"] = []
 		for i in camps.size(): o["auto"].append("normal")
-	S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", [])})
+	var garde := {}
+	if o.get("charge", false) and FileAccess.file_exists(SAUVEGARDE):
+		var fa := FileAccess.open(SAUVEGARDE, FileAccess.READ)
+		var v = fa.get_var()
+		fa.close()
+		if v is Dictionary and v.has("sim"):
+			S = Sim.charge(v.sim)
+			if S != null: garde = v
+	if S == null:
+		S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", [])})
 	monde = Monde.new()
 	add_child(monde)
 	monde.prepare(S)
@@ -87,6 +96,10 @@ func _ready() -> void:
 	var p0 = S.start[moi]
 	cam.cible = monde.w(p0.x, p0.y)
 	cam.cible.y = 0
+	if garde.has("cam"):
+		cam.cible = garde.cam[0]
+		cam.dist = garde.cam[1]
+		cam.lacet = garde.cam[2]
 	_marqueurs()
 	_pluie()
 	_fantome()
@@ -102,6 +115,33 @@ func _ready() -> void:
 	fil.start(_fil_boucle)
 	regle_qualite(2)
 	if OS.get_environment("LZ_SHOT") != "": _capture()
+
+const SAUVEGARDE := "user://partie.sav"
+var t_garde := 0.0
+
+# Écrit la partie sur le téléphone : à la pause, toutes les minutes, et quand l'appli passe à l'arrière-plan.
+func sauver() -> void:
+	if S == null or fini: return
+	if tache != -1:
+		for i in 400:
+			verrou.lock()
+			var f := pas_fini
+			verrou.unlock()
+			if f: break
+			OS.delay_msec(1)
+		tache = -1
+		_apres_pas()
+	if S.over != null or S.gu != null: return
+	var fa := FileAccess.open(SAUVEGARDE, FileAccess.WRITE)
+	if fa == null: return
+	fa.store_var({"sim": S.sauve(), "cam": [cam.cible, cam.dist, cam.lacet]})
+	fa.close()
+	t_garde = 0.0
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_APPLICATION_PAUSED or quoi == NOTIFICATION_WM_GO_BACK_REQUEST or quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+		if fil.is_started(): sauver()
+		if quoi == NOTIFICATION_APPLICATION_PAUSED and not pause and not fini and hud != null: action("pause")
 
 func _exit_tree() -> void:
 	fil_stop = true
@@ -599,6 +639,8 @@ func _process(dt: float) -> void:
 			tache = 1
 			pas_fini = false
 			sem.post()
+	t_garde += dt
+	if t_garde > 60.0 and not pause and not fini: sauver()
 	t_sync += dt
 	_affiche(dt)
 	_mesure(dt)
@@ -640,6 +682,7 @@ func _apres_pas() -> void:
 	if S.tick % 4 == 0: hud_sale = true
 	if S.over != null and not fini:
 		fini = true
+		DirAccess.remove_absolute(SAUVEGARDE)
 		hud.fin(S.over.win == moi, S)
 
 func _affiche(dt: float) -> void:
@@ -1177,7 +1220,9 @@ func action(k: String, arg = null) -> void:
 		"pause":
 			pause = not pause
 			hud.montre_pause(pause)
+			if pause: sauver()
 		"menu":
+			sauver()
 			var m: Node = (load("res://menu.tscn") as PackedScene).instantiate()
 			get_tree().root.add_child(m)
 			queue_free()

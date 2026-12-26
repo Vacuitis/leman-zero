@@ -162,7 +162,12 @@ func _pause() -> void:
 	c.add_child(b_qualite)
 	b_abandon = bouton("Abandonner (autodestruction)", _abandon, Vector2(360, 66), Color(1, 0.3, 0.2))
 	c.add_child(b_abandon)
-	c.add_child(bouton("Retour au menu", partie.action.bind("menu"), Vector2(360, 66)))
+	c.add_child(bouton("Enregistrer et quitter vers le menu", partie.action.bind("menu"), Vector2(360, 66)))
+	var note := Label.new()
+	note.text = "La partie est enregistrée à chaque pause. Tu peux fermer le jeu et la reprendre plus tard."
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 16)
+	c.add_child(note)
 	voile_pause.visible = false
 
 func _abandon() -> void:

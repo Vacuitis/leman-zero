@@ -33,7 +33,7 @@ var qualite := 2
 func prepare(sim: Sim) -> void:
 	S = sim
 	N = S.N
-	alea.seed = int(S.rng.seed) + 77
+	alea.seed = S.graine + 77
 	kit = Kit.new("res://tiers/tps/level/geometry/models/props.glb")
 	_ambiance()
 	_hauteurs()
@@ -119,7 +119,7 @@ func _ambiance() -> void:
 func _hauteurs() -> void:
 	hc.resize(N * N)
 	var br := FastNoiseLite.new()
-	br.seed = int(S.rng.seed)
+	br.seed = S.graine
 	br.frequency = 0.11
 	for y in N:
 		for x in N:

@@ -48,6 +48,12 @@ func _ligne(parent: Control, titre: String) -> HBoxContainer:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	if OS.get_environment("LZ_SHOT") != "" and OS.get_environment("LZ_MENU") == "":
+		if OS.get_environment("LZ_CHARGE") != "":
+			var p := Partie.new()
+			p.opts = {"charge": true}
+			get_tree().root.add_child.call_deferred(p)
+			queue_free()
+			return
 		var f := OS.get_environment("LZ_FAC")
 		_lance(Array(f.split(",")) if f != "" else ["crazy", "priest"], "normal", 100)
 		return
@@ -91,6 +97,15 @@ func _ready() -> void:
 			_maj(), Vector2(210, 60), Color(0.2, 0.9, 1.0))
 		h.add_child(b)
 		b_enn.append(b)
+	if FileAccess.file_exists(Partie.SAUVEGARDE):
+		var rep := _bouton("REPRENDRE LA PARTIE EN COURS", func() -> void:
+			var p := Partie.new()
+			p.opts = {"charge": true}
+			get_tree().root.add_child.call_deferred(p)
+			queue_free(), Vector2(420, 70), Color(1.0, 0.8, 0.25))
+		rep.toggle_mode = false
+		rep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		c.add_child(rep)
 	var go := _bouton("JOUER", func() -> void:
 		var camps: Array = [FACS[fac]]
 		var autres: Array = []

@@ -339,12 +339,42 @@ func gen_map() -> void:
 	start = s2
 	fields = f2
 
+# ---------- sauvegarde ----------
+const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine"]
+var graine := 1
+
+# Tout l'état de la partie, en un bloc d'octets à écrire dans un fichier.
+func sauve() -> PackedByteArray:
+	var d := {"rng": rng.state, "version": 1}
+	for k in A_GARDER: d[k] = get(k)
+	return var_to_bytes(d)
+
+static func charge(octets: PackedByteArray) -> Sim:
+	prepare()
+	var d = bytes_to_var(octets)
+	if not (d is Dictionary) or d.get("version", 0) != 1: return null
+	var S := Sim.new()
+	for k in A_GARDER: S.set(k, d[k])
+	S.rng.seed = S.graine
+	S.rng.state = d.rng
+	S.map = {}
+	for e in S.ents: S.map[e.id] = e
+	S.ev = []
+	S.cw = int(ceil(S.N / 4.0))
+	S.cells = []
+	for i in S.cw * S.cw: S.cells.append([])
+	S.grille_g = S._grille()
+	S.grille_h = S._grille()
+	S._maj_grilles()
+	return S
+
 # ---------- partie ----------
 static func create(o: Dictionary) -> Sim:
 	prepare()
 	var S := Sim.new()
 	S.n = o.get("n", 2)
-	S.rng.seed = o.get("seed", 1)
+	S.graine = o.get("seed", 1)
+	S.rng.seed = S.graine
 	S.N = o.get("N", SIZE[S.n])
 	S.lvl = o.get("lvl", "normal")
 	S.fac = o.get("fac", FACTIONS.keys().slice(0, S.n))
