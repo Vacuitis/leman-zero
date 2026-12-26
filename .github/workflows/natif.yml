@@ -71,15 +71,11 @@ jobs:
           mkdir -p build
           ~/godot/godot --headless --path . --import 2>&1 | tail -20 || true
           ~/godot/godot --headless --path . --export-release Android build/leman-zero-natif.apk 2>&1 | tail -40
-          sed -i 's/rendering_method="mobile"/rendering_method="forward_plus"/; s/rendering_method.mobile="mobile"/rendering_method.mobile="forward_plus"/' project.godot
-          grep rendering_method project.godot
-          ~/godot/godot --headless --path . --export-release "Android avance" build/leman-zero-natif-avance.apk 2>&1 | tail -40
           ls -la build
           test -s build/leman-zero-natif.apk
-          test -s build/leman-zero-natif-avance.apk
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-natif --yes --cleanup-tag 2>/dev/null || true
-          gh release create android-natif natif/build/leman-zero-natif.apk natif/build/leman-zero-natif-avance.apk --target ${{ github.sha }} --prerelease --title "Léman Zéro Natif (démonstration)" --notes "Version native en cours de construction, fabriquée automatiquement. Télécharge leman-zero-natif.apk sur ton téléphone et ouvre-le pour l'installer. La variante « avance » utilise un rendu plus lourd (brume en volume, reflets). Les deux s'installent à côté de l'autre version."
+          gh release create android-natif natif/build/leman-zero-natif.apk --target ${{ github.sha }} --prerelease --title "Léman Zéro Natif (première partie jouable)" --notes "Version native en cours de construction, fabriquée automatiquement. Télécharge leman-zero-natif.apk sur ton téléphone et ouvre-le pour l'installer. Elle s'installe à côté de l'ancienne version web."

@@ -11,6 +11,9 @@ var visite := true
 var t_visite := 0.0
 var doigts := {}
 var limite := 55.0
+var bloque := false
+var dist_min := 12.0
+var dist_max := 70.0
 
 func _ready() -> void:
 	cam = Camera3D.new()
@@ -44,6 +47,9 @@ func _glisse(rel: Vector2) -> void:
 	cible.z = clampf(cible.z, -limite, limite)
 
 func _unhandled_input(e: InputEvent) -> void:
+	if bloque:
+		doigts.clear()
+		return
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed: doigts[t.index] = t.position
@@ -63,7 +69,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			var a0 := (avant - autre)
 			var a1 := (d.position - autre)
 			if a0.length() > 1.0 and a1.length() > 1.0:
-				dist = clampf(dist * a0.length() / a1.length(), 9.0, 80.0)
+				dist = clampf(dist * a0.length() / a1.length(), dist_min, dist_max)
 				lacet -= a0.angle_to(a1)
 		doigts[d.index] = d.position
 	elif e is InputEventMouseButton:

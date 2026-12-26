@@ -19,7 +19,7 @@ static var T := {
 	"tourelle": {"b": 1, "n": "Tourelle", "size": 1, "hp": 520, "cost": 350, "time": 10, "sight": 8, "arm": "bld", "req": "caserne", "w": "las", "dmg": 26, "cd": 0.9, "range": 6.5, "air": 1, "d": "Laser défensif, efficace contre tout, y compris les volants."},
 
 	"drone": {"n": "Drone récolteur", "at": "noyau", "hp": 320, "sp": 2.3, "cost": 400, "time": 12, "sight": 5, "arm": "veh", "r": 0.42, "cls": "g", "d": "Récolte le lumen tout seul. À protéger."},
-	"explo": {"n": "Explorateur", "at": "noyau", "uniq": 1, "hp": 650, "sp": 3.7, "cost": 350, "time": 14, "sight": 12, "arm": "inf", "r": 0.3, "cls": "h", "w": "pist", "dmg": 9, "cd": 0.3, "range": 5.2, "air": 1, "run": 1, "regen": 0.04, "d": "Commando unique. Rapide, résistant, voit loin, se soigne seul. Pirate un bâtiment ennemi affaibli en restant 5 s à côté."},
+	"explo": {"n": "Commando", "at": "noyau", "uniq": 1, "hp": 650, "sp": 3.7, "cost": 350, "time": 14, "sight": 12, "arm": "inf", "r": 0.3, "cls": "h", "w": "pist", "dmg": 9, "cd": 0.3, "range": 5.2, "air": 1, "run": 1, "regen": 0.04, "d": "Commando unique. Rapide, résistant, voit loin, se soigne seul. Sabote un seul bâtiment ennemi par partie. Revient à la base 45 s après sa mort."},
 	"chaineur": {"n": "Enchaîné", "at": "caserne", "hp": 105, "sp": 2.7, "cost": 80, "time": 5, "sight": 7, "arm": "inf", "r": 0.24, "cls": "g", "w": "chain", "dmg": 13, "cd": 0.6, "range": 1.0, "d": "Motard à crête qui fouette à la chaîne électrifiée. Rapide, redoutable au contact."},
 	"acolyte": {"n": "Acolyte", "at": "caserne", "hp": 60, "sp": 1.9, "cost": 100, "time": 5, "sight": 8, "arm": "inf", "r": 0.24, "cls": "g", "w": "bolt", "dmg": 11, "cd": 0.7, "range": 5.6, "air": 1, "d": "Mage masqué aux yeux bleus. Tire des éclairs de loin, fragile au contact."},
 	"cogneur": {"n": "Cogneur", "at": "caserne", "hp": 170, "sp": 1.9, "cost": 100, "time": 6, "sight": 7, "arm": "inf", "r": 0.28, "cls": "g", "w": "bat", "dmg": 21, "cd": 0.9, "range": 1.0, "d": "Colosse tatoué de métal, armé d'une batte. Encaisse beaucoup."},
@@ -144,6 +144,10 @@ var rng := RandomNumberGenerator.new()
 var grille_g: AStarGrid2D
 var grille_h: AStarGrid2D
 var terrain_change := false
+var sab_fait: Array = []
+var resp: Array = []
+var cap_t: Array = []
+const CAPA := {"crazy": {"n": "Leurre", "d": 10.0}, "priest": {"n": "Invisible", "d": 8.0}, "tough": {"n": "Blindage", "d": 6.0}, "yakuza": {"n": "Sprint", "d": 6.0}}
 
 func rnd() -> float:
 	return rng.randf()
@@ -354,6 +358,9 @@ static func create(o: Dictionary) -> Sim:
 		S.ult.append(0.0)
 		S.st.append({"kill": 0, "lost": 0, "lum": 0.0, "made": 0, "razed": 0})
 		S.ai.append(null)
+		S.sab_fait.append(0)
+		S.resp.append(0.0)
+		S.cap_t.append(20.0)
 		S.res.append(130 if S.n == 2 else RES + (S.n - 2) * 50)
 	S.auto = o.get("auto", [])
 	if S.auto.is_empty():
@@ -442,7 +449,7 @@ func _ent(tt: String, s: int) -> Dictionary:
 	var e := {"id": nid, "t": tt, "s": s, "x": 0.0, "y": 0.0, "px": 0.0, "py": 0.0, "hp": 0.0, "mhp": 0.0, "a": 0.0, "ta": 0.0, "cd": 0.0, "emp": 0.0, "lh": -99.0,
 		"kl": 0, "o": _o("idle"), "hx": 0.0, "hy": 0.0, "load": 0.0, "path": null, "pi": 0, "want": null, "goal": null, "tg": 0, "sk": 0.0, "rt": 0.0,
 		"lx": 0.0, "ly": 0.0, "lxy": false, "lb": 0, "g": 0, "hk": 0, "hp0": 0.0, "cap": 0.0, "ox": -9.0, "oy": -9.0, "scrap": 0,
-		"isb": false, "tx": 0, "ty": 0, "prog": 1.0, "q": [], "rxy": false, "rx": 0.0, "ry": 0.0, "rep": false, "sold": 0}
+		"sab": 0, "fix": 0.0, "inv": 0.0, "shield": 0.0, "sprint": 0.0, "lure": 0.0, "isb": false, "tx": 0, "ty": 0, "prog": 1.0, "q": [], "rxy": false, "rx": 0.0, "ry": 0.0, "rep": false, "sold": 0}
 	nid += 1
 	return e
 
@@ -641,12 +648,17 @@ func can_hit(u: Dictionary, e: Dictionary) -> bool:
 	var d: Dictionary = T[u.t]
 	var f: Dictionary = T[e.t]
 	if d.w == "" or e.s == u.s or e.hp <= 0: return false
+	if e.t == "explo":
+		if u.lure > t: return false
+		if e.inv > t and not (u.t == "tourelle" and dist(u, e) < 3.5): return false
 	if d.w == "hack": return f.b == 0 and (f.arm == "veh" or f.arm == "air")
 	return MULT[d.w][f.arm] > 0
 
 func hurt(e: Dictionary, v: float, by, side: int) -> void:
 	if e.hp <= 0: return
 	if not e.isb and up[e.s].has("blindage"): v *= 0.8
+	if e.shield > t: v *= 0.12
+	if e.sprint > t: v *= 0.3
 	e.hp -= v
 	e.lh = t
 	if by != null:
@@ -808,7 +820,7 @@ func near_ref(u: Dictionary):
 	var b = null
 	var d := 1e9
 	for e in ents:
-		if e.s == u.s and (e.t == "raffinerie" or e.t == "noyau") and e.prog >= 1:
+		if e.s == u.s and (e.t == "raffinerie" or e.t == "noyau") and e.prog >= 1 and e.sab == 0:
 			var q := hyp(e.x - u.x, e.y - u.y)
 			if q < d:
 				d = q
@@ -946,6 +958,7 @@ func why_not(s: int, tt: String) -> String:
 		elif d.req != "" and not has(s, d.req): return "Requiert " + T[d.req].n
 		if d.b == 0 and pop(s) + d.pp > CAP: return "Maximum %d unités" % CAP
 		if d.b == 0 and tt != "drone" and res[s] < d.pp: return "Réserve épuisée"
+		if tt == "explo": return "Revient seul à la base"
 		if d.uniq == 1:
 			for e in ents:
 				if e.s == s and e.t == tt: return "Un seul à la fois"
@@ -1030,7 +1043,13 @@ func order(s: int, ids: Array, k: String, x := 0.0, y := 0.0, tid := 0) -> void:
 		for u in us:
 			u.tg = 0
 			halt(u)
-			if k == "attack" and tg != null and can_hit(u, tg):
+			if k == "sab":
+				if u.t == "explo" and tg != null and tg.isb and tg.s != s and sab_fait[s] == 0:
+					var o := _o("sab")
+					o.id = tid
+					u.o = o
+					go(u, tg.x, tg.y, T[tg.t].size / 2.0 + 1.0)
+			elif k == "attack" and tg != null and can_hit(u, tg):
 				var o := _o("attack")
 				o.id = tid
 				u.o = o
@@ -1075,7 +1094,7 @@ func scrap(s: int, ids: Array) -> int:
 	var v := 0
 	for id in ids:
 		var u = map.get(id)
-		if u == null or u.s != s or u.isb or u.hp <= 0: continue
+		if u == null or u.s != s or u.isb or u.hp <= 0 or u.t == "explo": continue
 		v += roundi(T[u.t].cost * 0.5 * u.hp / u.mhp)
 		u.hp = 0.0
 		u.scrap = 1
@@ -1091,6 +1110,48 @@ func sell(s: int, id: int) -> void:
 	b.sold = 1
 	b.hp = 0.0
 	ev.append({"k": "sell", "x": b.x, "y": b.y, "s": s})
+
+# Remise en état d'un bâtiment saboté : dure autant que sa construction.
+func fixer(s: int, id: int) -> void:
+	var b = map.get(id)
+	if b != null and b.s == s and b.isb and b.sab == 1 and b.fix <= 0: b.fix = float(T[b.t].time)
+
+func commando(s: int):
+	for e in ents:
+		if e.s == s and e.t == "explo": return e
+	return null
+
+func capa_ready(s: int) -> bool:
+	return t >= cap_t[s] and commando(s) != null
+
+# Capacité du commando, propre à chaque faction. x, y ne servent qu'au leurre.
+func capa_fire(s: int, x := 0.0, y := 0.0) -> bool:
+	var u = commando(s)
+	if u == null or t < cap_t[s]: return false
+	var f: String = fac[s]
+	var dur: float = CAPA[f].d
+	cap_t[s] = t + 90.0
+	if f == "priest": u.inv = t + dur
+	elif f == "tough": u.shield = t + dur
+	elif f == "yakuza": u.sprint = t + dur
+	else:
+		var q := hyp(x - u.x, y - u.y)
+		if q > 10:
+			x = u.x + (x - u.x) * 10 / q
+			y = u.y + (y - u.y) * 10 / q
+		for e in ents:
+			if e.s != s and hyp(e.x - x, e.y - y) < 11:
+				e.lure = t + dur
+				if e.tg == u.id: e.tg = 0
+				if not e.isb and e.t != "drone" and T[e.t].w != "" and e.o.k != "sab":
+					var o := _o("amove")
+					o.x = x
+					o.y = y
+					o.xy = true
+					e.o = o
+					go(e, x, y, 1.5)
+	ev.append({"k": "capa", "s": s, "f": f, "x": x if f == "crazy" else u.x, "y": y if f == "crazy" else u.y, "id": u.id, "d": dur})
+	return true
 
 func giveup(s: int) -> void:
 	if gu == null and dead[s] == 0 and over == null: gu = {"s": s, "t": t}
@@ -1261,6 +1322,16 @@ func step() -> void:
 		u.pi = 0
 		u.path = ch if not ch.is_empty() else null
 	separate()
+	# retour du commando
+	for s in n:
+		if resp[s] > 0 and t >= resp[s] and dead[s] == 0 and over == null:
+			resp[s] = 0.0
+			var chez = null
+			for e in ents:
+				if e.s == s and e.isb and (chez == null or e.t == "noyau"): chez = e
+			if chez != null:
+				var u := spawn(s, "explo", chez.x, chez.y + T[chez.t].size / 2.0 + 1.2)
+				ev.append({"k": "respawn", "s": s, "x": u.x, "y": u.y, "id": u.id})
 	# mort subite
 	if over == null and tick % 40 == 0:
 		var live: Array = []
@@ -1323,6 +1394,7 @@ func step() -> void:
 		var vivants: Array = []
 		for e in ents:
 			if e.hp <= 0:
+				if e.t == "explo": resp[e.s] = t + 45.0
 				map.erase(e.id)
 				if e.isb: stamp(e, 0)
 				ev.append({"k": "gone", "id": e.id})
@@ -1367,6 +1439,14 @@ func step_b(b: Dictionary) -> void:
 			if b.t == "raffinerie":
 				var u := spawn(b.s, "drone", b.x, b.y + 2)
 				u.o = _o("harvest")
+		return
+	if b.sab == 1:
+		if b.fix > 0:
+			b.fix -= DT
+			if b.fix <= 0:
+				b.sab = 0
+				b.fix = 0.0
+				ev.append({"k": "fixed", "s": b.s, "x": b.x, "y": b.y, "id": b.id, "t": b.t})
 		return
 	if b.rep:
 		if b.hp >= b.mhp or money[b.s] < 1: b.rep = false
@@ -1425,29 +1505,30 @@ func step_u(u: Dictionary) -> void:
 	if u.cd > 0: u.cd -= DT
 	if u.kl >= 3 and t - u.lh > 5 and u.hp < u.mhp: u.hp = minf(u.mhp, u.hp + u.mhp * 0.01 * DT)
 	if d.regen > 0 and t - u.lh > 4 and u.hp < u.mhp: u.hp = minf(u.mhp, u.hp + u.mhp * d.regen * DT)
-	if d.uniq == 1:
-		var cible = null
-		for e in near(u, 4.0):
-			if e.isb and e.s != u.s and e.hp > 0 and e.prog >= 1 and e.t != "noyau" and e.hp < e.mhp * 0.35:
-				var z: float = T[e.t].size / 2.0 + 1.6
-				if absf(e.x - u.x) < z and absf(e.y - u.y) < z:
-					cible = e
-					break
-		if cible == null: u.cap = 0.0
+	if o.k == "sab":
+		var cible = map.get(o.id)
+		if cible == null or cible.s == u.s or sab_fait[u.s] == 1 or cible.sab == 1:
+			_repos(u)
+			u.cap = 0.0
 		else:
-			u.cap += DT
-			if (tick & 3) == 0: ev.append({"k": "hack", "s": u.s, "x": u.x, "y": u.y, "x2": cible.x, "y2": cible.y, "a2": 0, "p": u.cap / 5})
-			if u.cap >= 5:
-				var old: int = cible.s
+			var z: float = T[cible.t].size / 2.0 + 1.7
+			if absf(cible.x - u.x) < z and absf(cible.y - u.y) < z and cible.prog >= 1:
+				halt(u)
+				u.cap += DT
+				if (tick & 3) == 0: ev.append({"k": "hack", "s": u.s, "x": u.x, "y": u.y, "x2": cible.x, "y2": cible.y, "a2": 0, "p": u.cap / 5})
+				if u.cap >= 5:
+					u.cap = 0.0
+					sab_fait[u.s] = 1
+					cible.sab = 1
+					cible.fix = 0.0
+					cible.tg = 0
+					ev.append({"k": "sab", "s": u.s, "s2": cible.s, "x": cible.x, "y": cible.y, "id": cible.id, "t": cible.t})
+					_repos(u)
+			else:
 				u.cap = 0.0
-				st[old].lost += 1
-				st[u.s].kill += 1
-				cible.s = u.s
-				cible.q = []
-				cible.tg = 0
-				cible.hp = maxf(cible.hp, cible.mhp * 0.5)
-				ev.append({"k": "built", "s": u.s, "t": cible.t, "x": cible.x, "y": cible.y, "id": cible.id, "cap": 1})
+				if u.path == null and u.want == null: go(u, cible.x, cible.y, T[cible.t].size / 2.0 + 1.0)
 	if o.k == "harvest": harvest(u)
+	elif o.k == "sab": pass
 	elif d.w != "":
 		var e = map.get(u.tg) if u.tg != 0 else null
 		if e != null and (not can_hit(u, e) or not sees(u.s, e)): e = null
@@ -1506,7 +1587,7 @@ func step_u(u: Dictionary) -> void:
 	elif o.k == "move" and u.path == null and u.want == null: _repos(u)
 	# déplacement
 	if u.path != null:
-		var left: float = d.sp * FACTIONS[fac[u.s]].sp * DT
+		var left: float = d.sp * FACTIONS[fac[u.s]].sp * DT * (1.8 if u.sprint > t else 1.0)
 		var p: Vector2 = u.path[u.pi]
 		var dx: float = p.x - u.x
 		var dy: float = p.y - u.y
@@ -1776,10 +1857,27 @@ func think(s: int) -> void:
 			k = _pick(s, [[MO, 0.6 + 0.5 * inf / tot if c.call(MO) < 5 else 0.1], ["char", 1.1], ["frelon", 0.6 if t > 260 else 0.0], ["mortier", 0.7 if c.call("mortier") < 3 else 0.0]])
 		if k != null and m - reserve >= T[k].cost and train(s, k) == "": m = money[s]
 
-	# éclaireur
-	if t > 60 and m - reserve >= 700 and why_not(s, "explo") == "":
-		train(s, "explo")
-		m = money[s]
+	# sabotage : repérer et réparer chez soi, envoyer le commando chez l'ennemi une fois par partie
+	for b in ents:
+		if b.s == s and b.isb and b.sab == 1 and b.fix <= 0 and rnd() < LEVELS[A.l].think / 12.0: fixer(s, b.id)
+	var cmd = commando(s)
+	if cmd != null and sab_fait[s] == 0 and t > 240 and cmd.o.k != "sab":
+		var but = null
+		var note := -1.0
+		for id in A.seenB:
+			var e = map.get(id)
+			if e == null or e.s == s or e.prog < 1: continue
+			var v: float = {"usine": 4.0, "caserne": 3.0, "noyau": 2.5, "raffinerie": 2.0, "tourelle": 0.2}[e.t] + rnd()
+			if v > note:
+				note = v
+				but = e
+		if but != null:
+			cmd.g = 8
+			order(s, [cmd.id], "sab", 0, 0, but.id)
+	if cmd != null and cmd.g == 8 and cmd.o.k != "sab" and sab_fait[s] == 1: cmd.g = 0
+	if cmd != null and cmd.o.k == "sab" and t - cmd.lh < 1.0 and capa_ready(s):
+		var a2 := atan2(cmd.y - me.y, cmd.x - me.x) + PI / 2
+		capa_fire(s, cmd.x + cos(a2) * 8, cmd.y + sin(a2) * 8)
 	var sc = null
 	for u in mine:
 		if u.g == 9: sc = u

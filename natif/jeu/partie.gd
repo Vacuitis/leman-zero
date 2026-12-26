@@ -1,0 +1,1229 @@
+class_name Partie
+extends Node3D
+# Une partie : fait tourner les règles (Sim) 20 fois par seconde dans un fil à part,
+# montre le résultat (unités, bâtiments, tirs) et transmet les ordres donnés au doigt.
+
+const Q := "res://tiers/quaternius/"
+const TPS := "res://tiers/tps/"
+const COUL := {"crazy": Color(1.0, 0.45, 0.08), "priest": Color(0.2, 0.6, 1.0), "tough": Color(0.45, 1.0, 0.2), "yakuza": Color(1.0, 0.15, 0.6)}
+const HUMAIN := {"crazy": "Punk", "priest": "Swat", "tough": "Worker", "yakuza": "Suit"}
+const MELEE := ["chain", "bat", "kat", "ham"]
+# Modèles des engins : fichier, longueur en mètres, correction de cap, hauteur de vol.
+const ENGINS := {
+	"drone": ["v/Rover_2.glb", 1.7, 0.0, 0.0],
+	"moto": ["v/Enemy_2Legs_Gun.glb", 1.7, 0.0, 0.0],
+	"flammeuse": ["v/Enemy_2Legs_Gun.glb", 1.7, 0.0, 0.0],
+	"frelon": ["v/Enemy_Flying_Gun.glb", 2.4, 0.0, 3.2],
+	"mortier": ["v/Tank4.glb", 2.9, PI / 2, 0.0],
+}
+
+var S: Sim
+var monde: Monde
+var cam: CamRTS
+var hud: Hud
+var opts := {}
+var E := 2.0
+var moi := 0
+var tache := -1
+var acc := 0.0
+var t_sync := 0.0
+var pause := false
+var fini := false
+var vus := {}                 # id -> fiche d'affichage
+var file_ordres: Array = []
+var sel: Array = []           # unités choisies
+var selb := 0                 # bâtiment choisi
+var mode := ""                # "", "pose", "iem", "ultime", "leurre", "zone"
+var pose_t := ""
+var pose_c := Vector2i.ZERO
+var pose_ok := ""
+var fantome: MeshInstance3D
+var cible_sab := 0
+var assaut := true
+var mm_anneau: MultiMesh
+var mm_barre: MultiMesh
+var mats := {}
+var n_eclairs := 0
+var n_etinc := 0
+var Vmoi := PackedByteArray()
+var touche := {}
+var dernier_tap := {"id": 0, "t": 0.0}
+var zone_a := Vector2.ZERO
+var zone_b := Vector2.ZERO
+var zone_on := false
+var qualite := 2
+var auto_q := true
+var t_mes := 0.0
+var n_mes := 0
+var ips := 60.0
+var pluie: GPUParticles3D
+var marques: Array = []
+var hud_sale := true
+var pas_ms := 0.0
+var fil := Thread.new()
+var sem := Semaphore.new()
+var verrou := Mutex.new()
+var pas_fini := false
+var fil_stop := false
+
+func _ready() -> void:
+	var o := opts
+	var camps: Array = o.get("fac", ["crazy", "priest"])
+	if OS.get_environment("LZ_AUTO") != "":
+		o["auto"] = []
+		for i in camps.size(): o["auto"].append("normal")
+	S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", [])})
+	monde = Monde.new()
+	add_child(monde)
+	monde.prepare(S)
+	E = Monde.E
+	cam = CamRTS.new()
+	cam.visite = false
+	cam.limite = S.N * E / 2.0
+	cam.dist = 34.0
+	cam.lacet = 0.0
+	cam.tangage = 0.92
+	add_child(cam)
+	var p0 = S.start[moi]
+	cam.cible = monde.w(p0.x, p0.y)
+	cam.cible.y = 0
+	_marqueurs()
+	_pluie()
+	_fantome()
+	hud = Hud.new()
+	hud.partie = self
+	add_child(hud)
+	Vmoi = S.vis[moi]
+	var av := int(OS.get_environment("LZ_AVANCE")) if OS.get_environment("LZ_AVANCE") != "" else 0
+	for i in av:
+		S.step()
+		if i < av - 1: S.ev.clear()
+	_apres_pas()
+	fil.start(_fil_boucle)
+	regle_qualite(2)
+	if OS.get_environment("LZ_SHOT") != "": _capture()
+
+func _exit_tree() -> void:
+	fil_stop = true
+	sem.post()
+	fil.wait_to_finish()
+
+# ---------- matériaux et petits outils ----------
+func mat_neon(col: Color, force := 5.0) -> StandardMaterial3D:
+	var k := "n%s%.1f" % [col.to_html(), force]
+	if not mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = force
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mats[k] = m
+	return mats[k]
+
+func mat_metal(col := Color(0.16, 0.18, 0.24)) -> StandardMaterial3D:
+	var k := "m" + col.to_html()
+	if not mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		m.metallic = 0.75
+		m.roughness = 0.42
+		m.normal_enabled = true
+		m.normal_texture = load("res://tiers/ph/sol/hangar_concrete_floor_nor_gl_2k.jpg")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+		mats[k] = m
+	return mats[k]
+
+func _boite_aabb(n: Node, xf: Transform3D, acc0: Array) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var a: AABB = xf * (n as MeshInstance3D).mesh.get_aabb()
+		if acc0.is_empty(): acc0.append(a)
+		else: acc0[0] = (acc0[0] as AABB).merge(a)
+	for c in n.get_children():
+		if c is Node3D: _boite_aabb(c, xf * (c as Node3D).transform, acc0)
+
+func _trouve(n: Node, classe: String) -> Node:
+	if n.is_class(classe): return n
+	for c in n.get_children():
+		var r := _trouve(c, classe)
+		if r: return r
+	return null
+
+func _clip(ap: AnimationPlayer, noms: Array) -> String:
+	if ap == null: return ""
+	var l := ap.get_animation_list()
+	for n in noms:
+		for a in l:
+			if a == n or a == n + "-cycle" or String(a).ends_with("|" + n): return a
+	return ""
+
+func forme(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, ombre := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	if not ombre: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+func boite(parent: Node3D, taille: Vector3, pos: Vector3, mat: Material, ombre := true) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = taille
+	return forme(parent, b, pos, mat, ombre)
+
+func cyl(parent: Node3D, r: float, haut: float, pos: Vector3, mat: Material, r2 := -1.0, ombre := true) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.bottom_radius = r
+	c.top_radius = r if r2 < 0 else r2
+	c.height = haut
+	c.radial_segments = 14
+	c.rings = 1
+	return forme(parent, c, pos, mat, ombre)
+
+func enseigne(parent: Node3D, texte: String, pos: Vector3, col: Color, taille := 120) -> Label3D:
+	var l := Label3D.new()
+	l.text = texte
+	l.font_size = taille
+	l.pixel_size = 0.008
+	l.modulate = col * 2.2
+	l.outline_size = 0
+	l.shaded = false
+	l.double_sided = true
+	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	l.position = pos
+	parent.add_child(l)
+	return l
+
+func lampe(parent: Node3D, pos: Vector3, col: Color, portee := 8.0, energie := 2.0) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = col
+	l.omni_range = portee
+	l.light_energy = energie
+	l.omni_attenuation = 1.3
+	parent.add_child(l)
+	return l
+
+# ---------- bâtiments ----------
+func _conteneur(parent: Node3D, nom: String, longueur: float, pos: Vector3, lacet := 0.0) -> Vector3:
+	var n := monde.kit.piece(nom)
+	var tz: Vector3 = n.get_meta("taille")
+	var e := longueur / maxf(tz.x, tz.z)
+	n.scale = Vector3.ONE * e
+	n.position = pos
+	n.rotation.y = lacet
+	parent.add_child(n)
+	return tz * e
+
+func _batiment(t: String, col: Color) -> Dictionary:
+	var r := Node3D.new()
+	var corps := Node3D.new()
+	r.add_child(corps)
+	var f := {"n": r, "corps": corps, "tour": null, "haut": 3.0, "neons": [], "vol": 0.0, "humain": false, "ap": null, "clips": {}}
+	var metal := mat_metal()
+	var neon := mat_neon(col, 4.0)
+	var z: int = Sim.T[t].size
+	var L := z * E
+	# dalle de fondation, liseré aux couleurs du camp
+	boite(corps, Vector3(L * 0.96, 0.24, L * 0.96), Vector3(0, 0.06, 0), mat_metal(Color(0.10, 0.11, 0.15)), false)
+	for k in 4:
+		var a := k * PI / 2
+		var b := boite(corps, Vector3(L * 0.9, 0.07, 0.07), Vector3(sin(a), 0, cos(a)) * L * 0.47 + Vector3(0, 0.2, 0), neon, false)
+		b.rotation.y = a
+		f.neons.append(b)
+	if t == "noyau":
+		var noyau: Node3D = (load(TPS + "level/geometry/models/core.glb") as PackedScene).instantiate()
+		var acc0: Array = []
+		_boite_aabb(noyau, Transform3D(), acc0)
+		var a: AABB = acc0[0]
+		var e := 7.4 / maxf(a.size.x, a.size.z)
+		noyau.scale = Vector3.ONE * e
+		noyau.position = Vector3(-a.get_center().x * e, -a.position.y * e - 3.2 * e, -a.get_center().z * e)
+		_sans_collision(noyau)
+		corps.add_child(noyau)
+		lampe(corps, Vector3(0, 2.5, 0), Monde.CYAN, 11.0, 3.5)
+		var mf: StandardMaterial3D = mat_neon(col, 2.0).duplicate()
+		mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mf.albedo_color = Color(col.r, col.g, col.b, 0.3)
+		var fa := cyl(corps, 0.16, 40.0, Vector3(0, 22, 0), mf, 0.05, false)
+		f.neons.append(fa)
+		f.haut = 6.0
+	elif t == "caserne":
+		var tz := _conteneur(corps, "prop_container2", L * 0.92, Vector3(0, 0.15, -0.75), 0)
+		_conteneur(corps, "prop_container3", L * 0.92, Vector3(0, 0.15, 0.75), 0)
+		_conteneur(corps, "prop_container4bare1", L * 0.7, Vector3(0, 0.15 + tz.y, 0), PI / 2)
+		f.neons.append(boite(corps, Vector3(L * 0.8, 0.08, 0.08), Vector3(0, tz.y + 0.2, 1.52), neon, false))
+		f.neons.append(enseigne(corps, "CASERNE", Vector3(0, tz.y * 2 + 0.9, 0), col, 90))
+		lampe(corps, Vector3(0, 2.2, 2.4), col, 7.0, 1.6)
+		f.haut = tz.y * 2 + 1.6
+	elif t == "usine":
+		var tz := _conteneur(corps, "prop_container4topbottom", L * 0.9, Vector3(-1.4, 0.15, 0), PI / 2)
+		_conteneur(corps, "prop_container2", L * 0.9, Vector3(1.4, 0.15, 0), PI / 2)
+		_conteneur(corps, "prop_container3", L * 0.8, Vector3(0, 0.15 + tz.y, -0.6), 0)
+		for k in 2:
+			cyl(corps, 0.38, 3.4, Vector3(-1.6 + k * 1.1, tz.y + 1.8, 1.7), metal, 0.3)
+			f.neons.append(cyl(corps, 0.41, 0.12, Vector3(-1.6 + k * 1.1, tz.y + 3.2, 1.7), neon, -1.0, false))
+		f.neons.append(boite(corps, Vector3(0.08, 0.08, L * 0.8), Vector3(2.75, 1.4, 0), neon, false))
+		f.neons.append(boite(corps, Vector3(0.08, 0.08, L * 0.8), Vector3(-2.75, 1.4, 0), neon, false))
+		f.neons.append(enseigne(corps, "USINE", Vector3(0.8, tz.y * 2 + 1.0, -0.6), col, 110))
+		lampe(corps, Vector3(0, 3.0, 3.2), col, 8.0, 1.8)
+		f.haut = tz.y * 2 + 2.6
+	elif t == "raffinerie":
+		var cy := mat_neon(Monde.CYAN, 3.5)
+		for k in 3:
+			var p := Vector3(-1.7 + k * 1.7, 0, -1.2 + (0.5 if k == 1 else 0.0))
+			var hh := 3.0 + (0.9 if k == 1 else 0.0)
+			cyl(corps, 0.78, hh, p + Vector3(0, hh / 2 + 0.15, 0), metal)
+			cyl(corps, 0.5, 0.5, p + Vector3(0, hh + 0.35, 0), metal, 0.2)
+			f.neons.append(cyl(corps, 0.81, 0.14, p + Vector3(0, hh * 0.7, 0), cy, -1.0, false))
+			f.neons.append(cyl(corps, 0.81, 0.07, p + Vector3(0, hh * 0.3, 0), neon, -1.0, false))
+		_conteneur(corps, "prop_container4bare1", L * 0.62, Vector3(0.6, 0.15, 1.5), 0.1)
+		var tuyau := cyl(corps, 0.14, 3.6, Vector3(-0.2, 1.3, 0.2), metal)
+		tuyau.rotation.z = PI / 2
+		f.neons.append(enseigne(corps, "LUMEN", Vector3(0, 5.0, -1.0), Monde.CYAN, 90))
+		lampe(corps, Vector3(0, 2.4, 1.0), Monde.CYAN, 8.0, 1.8)
+		f.haut = 5.4
+	elif t == "tourelle":
+		cyl(corps, 0.62, 1.0, Vector3(0, 0.6, 0), metal, 0.48)
+		var src: Node3D = (load(Q + "v/Turret_GunDouble.glb") as PackedScene).instantiate()
+		var acc0: Array = []
+		_boite_aabb(src, Transform3D(), acc0)
+		var bo: AABB = acc0[0]
+		var e := 2.3 / maxf(bo.size.x, bo.size.z)
+		src.scale = Vector3.ONE * e
+		src.position = Vector3(-bo.get_center().x * e, 1.1 - bo.position.y * e, -bo.get_center().z * e)
+		corps.add_child(src)
+		_teinte(src, col, 0.25, _cache_teinte("t" + col.to_html()))
+		var tete: Node3D = _nomme(src, "Top")
+		f.neons.append(cyl(corps, 0.66, 0.08, Vector3(0, 1.05, 0), neon, -1.0, false))
+		f.tour = tete
+		f.haut = 2.6
+	return f
+
+func _nomme(n: Node, bout: String) -> Node3D:
+	if String(n.name).ends_with(bout) and n is Node3D: return n
+	for c in n.get_children():
+		var r := _nomme(c, bout)
+		if r: return r
+	return null
+
+func _sans_collision(n: Node) -> void:
+	for c in n.get_children():
+		if c is CollisionObject3D or c is CollisionShape3D:
+			n.remove_child(c)
+			c.free()
+		else: _sans_collision(c)
+
+# ---------- unités ----------
+func _teinte(n: Node, col: Color, force: float, cache: Dictionary) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m is StandardMaterial3D:
+				if not cache.has(m):
+					var d: StandardMaterial3D = m.duplicate()
+					d.albedo_color = (m as StandardMaterial3D).albedo_color.lerp(col, force)
+					if d.emission_enabled:
+						d.emission = col
+						d.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						d.emission_energy_multiplier = 5.0
+					d.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+					cache[m] = d
+				mi.set_surface_override_material(s, cache[m])
+	for c in n.get_children(): _teinte(c, col, force, cache)
+
+func _arme(t: String, col: Color) -> Node3D:
+	var a := Node3D.new()
+	var w: String = Sim.T[t].w
+	var neon := mat_neon(col, 5.0)
+	var sombre := mat_metal(Color(0.08, 0.08, 0.1))
+	if w == "bat": cyl(a, 0.035, 0.95, Vector3(0, 0.42, 0), mat_metal(Color(0.5, 0.5, 0.55)), 0.06, false)
+	elif w == "ham":
+		cyl(a, 0.04, 1.2, Vector3(0, 0.5, 0), sombre, -1.0, false)
+		boite(a, Vector3(0.42, 0.26, 0.26), Vector3(0, 1.1, 0), mat_metal(Color(0.5, 0.5, 0.55)), false)
+	elif w == "chain" or w == "volt": cyl(a, 0.025, 1.3, Vector3(0, 0.6, 0), neon, -1.0, false)
+	elif w == "kat": boite(a, Vector3(0.02, 1.05, 0.06), Vector3(0, 0.55, 0), neon, false)
+	elif w == "rail":
+		boite(a, Vector3(0.07, 1.25, 0.09), Vector3(0, 0.45, 0), sombre, false)
+		boite(a, Vector3(0.03, 1.0, 0.03), Vector3(0.05, 0.55, 0), neon, false)
+	elif w == "bolt" or w == "hack":
+		cyl(a, 0.025, 1.5, Vector3(0, 0.3, 0), sombre, -1.0, false)
+		var s := SphereMesh.new()
+		s.radius = 0.11
+		s.height = 0.22
+		s.radial_segments = 10
+		s.rings = 5
+		forme(a, s, Vector3(0, 1.1, 0), neon, false)
+	else: boite(a, Vector3(0.05, 0.3, 0.09), Vector3(0, 0.12, 0), sombre, false)
+	return a
+
+func _unite(t: String, s: int) -> Dictionary:
+	var fac: String = S.fac[s]
+	var col: Color = COUL[fac]
+	var d: Dictionary = Sim.T[t]
+	var r := Node3D.new()
+	var f := {"n": r, "corps": null, "tour": null, "haut": 1.8, "vol": 0.0, "ap": null, "clips": {}, "humain": false}
+	var m: Node3D
+	var ap: AnimationPlayer = null
+	if ENGINS.has(t):
+		var g: Array = ENGINS[t]
+		m = (load(Q + g[0]) as PackedScene).instantiate()
+		var acc0: Array = []
+		_boite_aabb(m, Transform3D(), acc0)
+		var a: AABB = acc0[0]
+		var e: float = g[1] / maxf(a.size.x, a.size.z)
+		var piv := Node3D.new()
+		m.scale = Vector3.ONE * e
+		m.position = Vector3(-a.get_center().x * e, -a.position.y * e, -a.get_center().z * e)
+		piv.add_child(m)
+		piv.rotation.y = g[2]
+		m = piv
+		f.vol = g[3]
+		f.haut = a.size.y * e + 0.3
+		ap = _trouve(m, "AnimationPlayer")
+		if t == "flammeuse": _teinte(m, Color(1.0, 0.35, 0.05), 0.45, _cache_teinte("fl" + fac))
+		else: _teinte(m, col, 0.22, _cache_teinte("e" + fac))
+	elif t == "char":
+		m = (load(TPS + "enemies/red_robot/model/red_robot.glb") as PackedScene).instantiate()
+		m.scale = Vector3.ONE * 0.92
+		_teinte(m, col, 0.3, _cache_teinte("c" + fac))
+		ap = _trouve(m, "AnimationPlayer")
+		f.haut = 2.7
+	elif t == "explo":
+		m = (load(TPS + "player/model/player.glb") as PackedScene).instantiate()
+		m.scale = Vector3.ONE * 1.3
+		_teinte(m, col, 0.3, _cache_teinte("x" + fac))
+		ap = _trouve(m, "AnimationPlayer")
+		f.haut = 2.5
+	else:
+		m = (load(Q + HUMAIN[fac] + ".glb") as PackedScene).instantiate()
+		var e := 1.25
+		if t == "colosse": e = 2.0
+		elif d.req == "lv2": e = 1.4
+		elif t == "cogneur": e = 1.38
+		m.scale = Vector3(e * (1.25 if (t == "cogneur" or t == "colosse") else 1.05), e, e * 1.1)
+		ap = Anims.equipe(m)
+		f.humain = true
+		f.haut = 1.9 * e
+		if t == "percerail" or d.req == "lv2": _teinte(m, col, 0.35, _cache_teinte("h2" + fac))
+		var sk: Skeleton3D = _trouve(m, "Skeleton3D")
+		if sk:
+			var os := sk.find_bone("RightHand")
+			if os >= 0:
+				var at := BoneAttachment3D.new()
+				sk.add_child(at)
+				at.bone_idx = os
+				at.add_child(_arme(t, col))
+	_ombres(m, qualite >= 2 or not f.humain)
+	r.add_child(m)
+	f.corps = m
+	f.ap = ap
+	if ap:
+		var rapide: bool = d.sp > 3.0
+		f.clips = {
+			"move": _clip(ap, ["Sprint" if rapide else "Jog_Fwd", "running_gun", "Run", "Walk", "Tank_Forward"]),
+			"idle": _clip(ap, ["Idle", "Idlecombat"]),
+			"att": _clip(ap, ["Sword_Attack"] if d.w in MELEE else (["Spell_Simple_Shoot"] if d.w in ["bolt", "hack", "volt"] else ["Pistol_Shoot", "Shoot", "Attack", "Cannon_Fire_Recoil"])),
+			"mort": _clip(ap, ["Death01", "Death", "Dead"]),
+		}
+		for k in ["move", "idle"]:
+			if f.clips[k] != "": ap.get_animation(f.clips[k]).loop_mode = Animation.LOOP_LINEAR
+	return f
+
+var _teintes := {}
+func _cache_teinte(k: String) -> Dictionary:
+	if not _teintes.has(k): _teintes[k] = {}
+	return _teintes[k]
+
+func _ombres(n: Node, oui: bool) -> void:
+	if n is GeometryInstance3D: (n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if oui else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children(): _ombres(c, oui)
+
+func _joue(f: Dictionary, k: String, fondu := 0.2, vit := 1.0) -> void:
+	if f.ap == null or f.get("clip", "") == k: return
+	var c: String = f.clips.get(k, "")
+	if c == "":
+		if k == "att": return
+		c = f.clips.get("idle", "")
+		if c == "": return
+	f["clip"] = k
+	(f.ap as AnimationPlayer).play(c, fondu, vit)
+	if k == "move" or k == "idle": (f.ap as AnimationPlayer).seek(randf() * (f.ap as AnimationPlayer).get_animation(c).length)
+
+func _cree(e: Dictionary) -> Dictionary:
+	var f: Dictionary
+	if e.isb:
+		f = _batiment(e.t, COUL[S.fac[e.s]])
+		monde.degage(e.tx, e.ty, Sim.T[e.t].size)
+	else:
+		f = _unite(e.t, e.s)
+	f["id"] = e.id
+	f["t"] = e.t
+	f["s"] = e.s
+	f["isb"] = e.isb
+	f["z"] = float(Sim.T[e.t].size) if e.isb else float(Sim.T[e.t].r) * 2.0
+	f["p0"] = Vector2(e.x, e.y)
+	f["p1"] = Vector2(e.x, e.y)
+	f["a"] = float(e.a)
+	f["a1"] = float(e.a)
+	f["ta"] = float(e.ta)
+	f["hp"] = 1.0
+	f["vu"] = false
+	f["connu"] = false
+	f["t_att"] = 0.0
+	f["mort"] = false
+	f["prog"] = 1.0
+	f["sab"] = 0
+	f["inv"] = false
+	add_child(f.n)
+	(f.n as Node3D).position = monde.w(e.x, e.y)
+	(f.n as Node3D).visible = false
+	vus[e.id] = f
+	return f
+
+# ---------- synchronisation avec les règles ----------
+func ordre(c: Callable) -> void:
+	if fini: return
+	file_ordres.append(c)
+	hud_sale = true
+
+func _pas() -> void:
+	var t0 := Time.get_ticks_usec()
+	S.step()
+	pas_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+func _fil_boucle() -> void:
+	while true:
+		sem.wait()
+		if fil_stop: return
+		_pas()
+		verrou.lock()
+		pas_fini = true
+		verrou.unlock()
+
+func _process(dt: float) -> void:
+	if tache != -1:
+		verrou.lock()
+		var f := pas_fini
+		verrou.unlock()
+		if f:
+			tache = -1
+			_apres_pas()
+	if tache == -1:
+		if not file_ordres.is_empty():
+			for c in file_ordres: (c as Callable).call()
+			file_ordres.clear()
+			hud_sale = true
+		if hud_sale: _maj_hud()
+		if not pause and S.over == null: acc = minf(acc + dt, 0.25)
+		if acc >= Sim.DT and not pause and S.over == null:
+			acc -= Sim.DT
+			tache = 1
+			pas_fini = false
+			sem.post()
+	t_sync += dt
+	_affiche(dt)
+	_mesure(dt)
+
+func _apres_pas() -> void:
+	t_sync = 0.0
+	Vmoi = S.vis[moi]
+	for e in S.ents:
+		var f = vus.get(e.id)
+		if f == null: f = _cree(e)
+		f.p0 = f.p1
+		f.p1 = Vector2(e.x, e.y)
+		f.a1 = float(e.a)
+		f.ta = float(e.ta)
+		f.hp = e.hp / maxf(1.0, e.mhp)
+		if f.s != e.s:
+			f.s = e.s
+		var visible_ici: bool = e.s == moi or S.sees(moi, e)
+		if e.t == "explo" and e.s != moi and e.inv > S.t: visible_ici = false
+		f.inv = e.t == "explo" and e.inv > S.t
+		if e.isb:
+			if visible_ici: f.connu = true
+			f.vu = f.connu
+			f.prog = e.prog
+			f.sab = e.sab
+			f["fix"] = e.fix
+			f["emp"] = e.emp > S.t
+			f["nq"] = e.q.size()
+		else: f.vu = visible_ici
+	for q in S.ev: _evenement(q)
+	S.ev.clear()
+	if S.tick % 5 == 1: monde.maj_brouillard()
+	if S.tick % 20 == 3: monde.maj_cristaux()
+	if S.terrain_change:
+		S.terrain_change = false
+		monde.maree()
+	if mode == "pose": pose_ok = S.why_not(moi, pose_t)
+	if mode == "pose" and pose_ok == "": pose_ok = S.can_place(moi, pose_t, pose_c.x, pose_c.y)
+	if S.tick % 4 == 0: hud_sale = true
+	if S.over != null and not fini:
+		fini = true
+		hud.fin(S.over.win == moi, S)
+
+func _affiche(dt: float) -> void:
+	var k := clampf(t_sync / Sim.DT, 0.0, 1.0)
+	var na := 0
+	var nb := 0
+	var temps := Time.get_ticks_msec() / 1000.0
+	for id in vus:
+		var f: Dictionary = vus[id]
+		var n: Node3D = f.n
+		if f.mort: continue
+		n.visible = f.vu
+		if not f.vu: continue
+		var p: Vector2 = (f.p0 as Vector2).lerp(f.p1, k)
+		var choisi: bool = sel.has(id) or selb == id
+		var col: Color = COUL[S.fac[f.s]]
+		if f.isb:
+			var c: Node3D = f.corps
+			var pr: float = f.prog
+			c.scale.y = 0.12 + 0.88 * pr
+			if f.tour:
+				var tr: Node3D = f.tour
+				if not f.has("tour0"):
+					f["tour0"] = tr.global_basis
+					f["ta_v"] = float(f.ta)
+				f.ta_v = lerp_angle(f.ta_v, f.ta, minf(1.0, dt * 8.0))
+				tr.global_basis = Basis(Vector3.UP, PI / 2 - f.ta_v) * (f.tour0 as Basis)
+			var eteint: bool = f.sab == 1 or f.get("emp", false)
+			var cligne: bool = eteint and fmod(temps * 3.0 + id, 1.0) < 0.6
+			for ne in f.neons: (ne as Node3D).visible = not eteint or not cligne
+		else:
+			var pos := monde.w(p.x, p.y, f.vol)
+			n.position = pos
+			f.a = lerp_angle(f.a, f.a1, minf(1.0, dt * 10.0))
+			n.rotation.y = PI / 2 - f.a
+			var bouge: bool = (f.p1 as Vector2).distance_to(f.p0) > 0.004
+			if f.t_att > 0:
+				f.t_att -= dt
+				_joue(f, "att", 0.08, 1.4)
+			elif bouge: _joue(f, "move")
+			else: _joue(f, "idle")
+			if f.inv: n.visible = fmod(temps * 6.0, 1.0) < 0.5
+		# anneau au sol aux couleurs du camp
+		if na < 300:
+			var ray: float = (f.z * 0.62 * E) if f.isb else maxf(0.6, f.z * E * 0.85)
+			var pa := monde.w(p.x, p.y, 0.1)
+			if f.isb: pa.y = maxf(pa.y, 0.34)
+			mm_anneau.set_instance_transform(na, Transform3D(Basis().scaled(Vector3(ray, 1, ray)), pa))
+			mm_anneau.set_instance_color(na, Color(1, 1, 1, 1.0) if choisi else Color(col.r, col.g, col.b, 0.0 if f.isb else 0.55))
+			na += 1
+		if nb < 300 and (choisi or f.hp < 0.995 or (f.isb and f.prog < 1.0)):
+			var larg: float = clampf(f.z * E * 0.9, 1.0, 5.0)
+			var pb := monde.w(p.x, p.y, f.haut + f.vol + 0.5)
+			mm_barre.set_instance_transform(nb, Transform3D(Basis().scaled(Vector3(larg, 0.16, 1)), pb))
+			mm_barre.set_instance_custom_data(nb, Color(f.hp, f.prog if f.isb else 1.0, 0, 0))
+			nb += 1
+	mm_anneau.visible_instance_count = na
+	mm_barre.visible_instance_count = nb
+	if pluie: pluie.global_position = cam.cible + Vector3(0, 22, 0)
+	if mode == "pose":
+		var c := _sol_ecran(get_viewport().get_visible_rect().size * Vector2(0.5, 0.42))
+		var z: int = Sim.T[pose_t].size
+		pose_c = Vector2i(int(floor(c.x - z / 2.0 + 0.5)), int(floor(c.y - z / 2.0 + 0.5)))
+		fantome.visible = true
+		fantome.position = monde.w(pose_c.x + z / 2.0, pose_c.y + z / 2.0, 0.6)
+		fantome.scale = Vector3(z * E, 1.2, z * E)
+		(fantome.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1.0, 0.4, 0.4) if pose_ok == "" else Color(1.0, 0.2, 0.15, 0.4)
+	else: fantome.visible = false
+	for i in range(marques.size() - 1, -1, -1):
+		var m: Dictionary = marques[i]
+		if temps > m.fin:
+			(m.n as Node).queue_free()
+			marques.remove_at(i)
+		else:
+			var u := fmod(temps * 1.5, 1.0)
+			(m.n as Node3D).scale = Vector3.ONE * m.r * (0.85 + 0.15 * u)
+
+# ---------- effets ----------
+func _vu(x: float, y: float) -> bool:
+	var N := S.N
+	return Vmoi[clampi(int(y), 0, N - 1) * N + clampi(int(x), 0, N - 1)] == 1
+
+func eclair(p: Vector3, col: Color, portee: float, energie: float, duree: float) -> void:
+	if n_eclairs >= (6 if qualite == 2 else 3): return
+	n_eclairs += 1
+	var l := OmniLight3D.new()
+	l.position = p
+	l.light_color = col
+	l.omni_range = portee
+	l.light_energy = energie
+	add_child(l)
+	var t := create_tween()
+	t.tween_property(l, "light_energy", 0.0, duree)
+	t.tween_callback(func() -> void:
+		n_eclairs -= 1
+		l.queue_free())
+
+func etincelles(p: Vector3, col: Color, n := 12, force := 6.0) -> void:
+	if n_etinc >= (24 if qualite == 2 else 10): return
+	n_etinc += 1
+	var g := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 75.0
+	pm.initial_velocity_min = force * 0.4
+	pm.initial_velocity_max = force
+	pm.gravity = Vector3(0, -14, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	pm.particle_flag_align_y = true
+	g.process_material = pm
+	var b := BoxMesh.new()
+	b.size = Vector3(0.035, 0.32, 0.035)
+	b.material = mat_neon(col, 8.0)
+	g.draw_pass_1 = b
+	g.amount = n
+	g.lifetime = 0.55
+	g.one_shot = true
+	g.explosiveness = 0.95
+	g.position = p
+	add_child(g)
+	g.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		n_etinc -= 1
+		g.queue_free())
+
+func tracer(de: Vector3, vers: Vector3, col: Color, gros := false, vitesse := 70.0) -> void:
+	var b := BoxMesh.new()
+	b.size = Vector3(0.07, 0.07, 1.6) if not gros else Vector3(0.2, 0.2, 2.2)
+	var m := forme(self, b, de, mat_neon(col, 8.0), false)
+	if de.distance_to(vers) > 0.1: m.look_at(vers, Vector3.UP)
+	eclair(de, col, 5.0 if not gros else 9.0, 3.0, 0.09)
+	var t := create_tween()
+	t.tween_property(m, "position", vers, de.distance_to(vers) / vitesse)
+	t.tween_callback(func() -> void:
+		m.queue_free()
+		etincelles(vers, col, 8 if not gros else 22, 5.0 if not gros else 9.0))
+
+func rayon(de: Vector3, vers: Vector3, col: Color, ep := 0.09, duree := 0.16) -> void:
+	var d := de.distance_to(vers)
+	if d < 0.2: return
+	var b := BoxMesh.new()
+	b.size = Vector3(ep, ep, d)
+	var mat: StandardMaterial3D = mat_neon(col, 9.0).duplicate()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var m := forme(self, b, (de + vers) * 0.5, mat, false)
+	m.look_at(vers, Vector3.UP)
+	var t := create_tween()
+	t.tween_property(mat, "albedo_color:a", 0.0, duree)
+	t.tween_callback(m.queue_free)
+	etincelles(vers, col, 6, 4.0)
+
+func explosion(p: Vector3, taille := 1.0) -> void:
+	eclair(p + Vector3(0, 1.5, 0), Color(1.0, 0.6, 0.25), 12.0 * taille + 6.0, 10.0, 0.6)
+	etincelles(p + Vector3(0, 0.3, 0), Color(1.0, 0.5, 0.1), int(26 * taille) + 10, 8.0 + 4.0 * taille)
+	var sp := SphereMesh.new()
+	sp.radius = 0.5
+	sp.height = 1.0
+	sp.radial_segments = 14
+	sp.rings = 7
+	var m: StandardMaterial3D = mat_neon(Color(1.0, 0.7, 0.3), 9.0).duplicate()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var s := forme(self, sp, p + Vector3(0, 0.8, 0), m, false)
+	var t := create_tween()
+	t.set_parallel(true)
+	t.tween_property(s, "scale", Vector3.ONE * 5.0 * taille, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(m, "albedo_color", Color(1.0, 0.4, 0.1, 0.0), 0.45)
+	t.tween_property(m, "emission_energy_multiplier", 0.0, 0.45)
+	t.chain().tween_callback(s.queue_free)
+
+func texte_flottant(p: Vector3, txt: String, col: Color) -> void:
+	var l := Label3D.new()
+	l.text = txt
+	l.font_size = 64
+	l.pixel_size = 0.012
+	l.modulate = col * 1.6
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.shaded = false
+	l.position = p
+	add_child(l)
+	var t := create_tween()
+	t.tween_property(l, "position", p + Vector3(0, 2.2, 0), 1.1)
+	t.tween_callback(l.queue_free)
+
+func marque(x: float, y: float, r: float, col: Color, duree: float) -> void:
+	var t := TorusMesh.new()
+	t.inner_radius = 0.93
+	t.outer_radius = 1.0
+	t.rings = 40
+	t.ring_segments = 4
+	var n := forme(self, t, monde.w(x, y, 0.25), mat_neon(col, 6.0), false)
+	n.scale = Vector3.ONE * r
+	marques.append({"n": n, "r": r, "fin": Time.get_ticks_msec() / 1000.0 + duree})
+
+func _evenement(q: Dictionary) -> void:
+	var k: String = q.k
+	if k == "shot":
+		var f = vus.get(q.id)
+		if f != null: f.t_att = 0.45
+		if not (_vu(q.x, q.y) or _vu(q.x2, q.y2)): return
+		var col: Color = COUL[S.fac[q.s]]
+		var h0 := 1.3
+		if f != null: h0 = f.haut * 0.6 + f.vol
+		var de := monde.w(q.x, q.y, h0)
+		var vers := monde.w(q.x2, q.y2, 3.2 if q.a2 == 1 else (1.6 if q.b2 == 1 else 1.0))
+		var w: String = q.w
+		if w in MELEE: etincelles(vers, col, 5, 3.0)
+		elif w == "rail" or w == "las": rayon(de, vers, col.lerp(Color.WHITE, 0.4), 0.12 if w == "rail" else 0.08)
+		elif w == "volt" or w == "bolt" or w == "arc": rayon(de, vers, col.lerp(Color(0.6, 0.8, 1.0), 0.5), 0.06, 0.12)
+		elif w == "flam":
+			etincelles(de.lerp(vers, 0.5), Color(1.0, 0.45, 0.05), 14, 5.0)
+			eclair(vers, Color(1.0, 0.5, 0.1), 5.0, 2.5, 0.2)
+		elif w == "can" or w == "mis": tracer(de, vers, col, true, 45.0)
+		elif w == "pla": tracer(de + Vector3(0, 1.0, 0), vers, Color(0.7, 0.3, 1.0), true, 16.0)
+		elif w == "hack": rayon(de, vers, Color(0.7, 0.3, 1.0), 0.05, 0.3)
+		else: tracer(de, vers, col)
+	elif k == "die":
+		if not _vu(q.x, q.y): return
+		if q.b: explosion(monde.w(q.x, q.y, 1.0), 0.9 + q.z * 0.5)
+		elif Sim.T[q.t].arm != "inf" or q.t == "explo": explosion(monde.w(q.x, q.y, 0.5), 0.6)
+		var f = vus.get(q.id)
+		if f != null and f.humain: f["tombe"] = true
+	elif k == "gone":
+		var f = vus.get(q.id)
+		if f == null: return
+		vus.erase(q.id)
+		sel.erase(q.id)
+		if selb == q.id: selb = 0
+		var n: Node3D = f.n
+		if f.get("tombe", false) and f.vu and f.clips.get("mort", "") != "":
+			f.mort = true
+			(f.ap as AnimationPlayer).play(f.clips.mort, 0.1)
+			var t := create_tween()
+			t.tween_interval(2.6)
+			t.tween_property(n, "position:y", n.position.y - 1.2, 1.2)
+			t.tween_callback(n.queue_free)
+		else: n.queue_free()
+	elif k == "boom":
+		if _vu(q.x, q.y): explosion(monde.w(q.x, q.y, 3.0 if q.a == 1 else 0.4), 1.6 if q.big == 1 else clampf(q.r * 0.5, 0.35, 1.2))
+	elif k == "hack":
+		if _vu(q.x, q.y) or _vu(q.x2, q.y2): rayon(monde.w(q.x, q.y, 1.5), monde.w(q.x2, q.y2, 1.5), Color(0.75, 0.3, 1.0), 0.05, 0.25)
+	elif k == "cash":
+		if q.s == moi: texte_flottant(monde.w(q.x, q.y, 2.0), "+%d" % q.v, Monde.CYAN)
+	elif k == "built":
+		if q.s == moi: hud.dit(Sim.T[q.t].n + " : construction terminée")
+	elif k == "ready":
+		pass
+	elif k == "level":
+		if q.s == moi: hud.dit("Noyau niveau %d atteint" % q.l, true)
+		else: hud.dit("L'ennemi passe au niveau %d" % q.l)
+	elif k == "tech":
+		if q.s == moi: hud.dit(Sim.RESEARCH[q.t].n + " : acquis", true)
+	elif k == "sab":
+		if q.s == moi:
+			hud.dit("Sabotage réussi : %s ennemi hors service" % Sim.T[q.t].n, true)
+			explosion(monde.w(q.x, q.y, 1.0), 0.8)
+		elif _vu(q.x, q.y): etincelles(monde.w(q.x, q.y, 1.5), Color(1, 0.2, 0.1), 20, 6.0)
+	elif k == "fixed":
+		if q.s == moi: hud.dit(Sim.T[q.t].n + " remis en état")
+	elif k == "respawn":
+		if q.s == moi: hud.dit("Le commando est de retour à la base", true)
+	elif k == "capa":
+		if q.s == moi or _vu(q.x, q.y):
+			marque(q.x, q.y, 3.0 if q.f == "crazy" else 1.2, COUL[q.f], q.d)
+			if q.f == "crazy": explosion(monde.w(q.x, q.y, 0.5), 0.5)
+	elif k == "ultwarn":
+		marque(q.x, q.y, Sim.ULT.r * E, Color(1.0, 0.1, 0.1), Sim.ULT.delay + Sim.ULT.dur)
+		hud.dit("ALERTE : frappe ultime en approche !" if q.s != moi else "Frappe ultime lancée", true)
+	elif k == "ult":
+		for i in 7:
+			var a := i * 0.9
+			var rr := 0.0 if i == 0 else Sim.ULT.r * 0.55
+			get_tree().create_timer(i * 0.3).timeout.connect(explosion.bind(monde.w(q.x + cos(a) * rr, q.y + sin(a) * rr, 1.0), 2.4))
+	elif k == "emp":
+		if _vu(q.x, q.y):
+			eclair(monde.w(q.x, q.y, 3.0), Color(0.4, 0.6, 1.0), 26.0, 12.0, 0.9)
+			marque(q.x, q.y, 4.2 * E, Color(0.4, 0.6, 1.0), 1.2)
+	elif k == "tidewarn": hud.dit("Marée de lumen dans 25 secondes : les rives vont bouger", true)
+	elif k == "tide": hud.dit("La marée de lumen redessine les rives", true)
+	elif k == "sdwarn": hud.dit("Réserves épuisées : mort subite dans 3 minutes", true)
+	elif k == "wave":
+		if q.s != moi: hud.dit("L'ennemi lance une attaque")
+	elif k == "elim":
+		if q.s != moi: hud.dit("%s éliminés" % Sim.FACTIONS[S.fac[q.s]].n, true)
+	elif k == "place":
+		if _vu(q.x, q.y): etincelles(monde.w(q.x, q.y, 0.5), COUL[S.fac[q.s]], 16, 5.0)
+
+# ---------- repères au sol, barres de vie, pluie, fantôme ----------
+func _marqueurs() -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2(2, 2)
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;\nvoid fragment() {\n\tfloat d = length(UV - 0.5) * 2.0;\n\tfloat a = smoothstep(0.74, 0.84, d) * (1.0 - smoothstep(0.93, 1.0, d));\n\tALBEDO = COLOR.rgb * 1.6;\n\tALPHA = a * COLOR.a;\n}\n"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	q.material = m
+	mm_anneau = MultiMesh.new()
+	mm_anneau.transform_format = MultiMesh.TRANSFORM_3D
+	mm_anneau.use_colors = true
+	mm_anneau.mesh = q
+	mm_anneau.instance_count = 300
+	mm_anneau.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm_anneau
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800))
+	add_child(mi)
+	var b := QuadMesh.new()
+	b.size = Vector2(1, 1)
+	var sh2 := Shader.new()
+	sh2.code = "shader_type spatial;\nrender_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;\nvarying float vie;\nvarying float prog;\nvoid vertex() {\n\tvie = INSTANCE_CUSTOM.r;\n\tprog = INSTANCE_CUSTOM.g;\n\tvec3 ech = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), 1.0);\n\tMODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);\n\tMODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(ech.x, 0.0, 0.0, 0.0), vec4(0.0, ech.y, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));\n}\nvoid fragment() {\n\tvec3 c = mix(vec3(1.0, 0.15, 0.1), vec3(0.2, 1.0, 0.35), smoothstep(0.25, 0.7, vie));\n\tif (prog < 0.999) c = vec3(1.0, 0.8, 0.2);\n\tfloat plein = step(UV.x, prog < 0.999 ? prog : vie);\n\tALBEDO = mix(vec3(0.03), c, plein);\n\tALPHA = 0.9;\n}\n"
+	var m2 := ShaderMaterial.new()
+	m2.shader = sh2
+	m2.render_priority = 5
+	b.material = m2
+	mm_barre = MultiMesh.new()
+	mm_barre.transform_format = MultiMesh.TRANSFORM_3D
+	mm_barre.use_custom_data = true
+	mm_barre.mesh = b
+	mm_barre.instance_count = 300
+	mm_barre.visible_instance_count = 0
+	var mi2 := MultiMeshInstance3D.new()
+	mi2.multimesh = mm_barre
+	mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi2.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800))
+	add_child(mi2)
+
+func _fantome() -> void:
+	var b := BoxMesh.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.2, 1, 0.4, 0.4)
+	fantome = forme(self, b, Vector3.ZERO, m, false)
+	fantome.visible = false
+
+func _pluie() -> void:
+	pluie = GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(34, 0.5, 34)
+	pm.direction = Vector3(0.12, -1, 0.05)
+	pm.spread = 2.0
+	pm.initial_velocity_min = 26.0
+	pm.initial_velocity_max = 32.0
+	pm.gravity = Vector3.ZERO
+	pm.particle_flag_align_y = true
+	pluie.process_material = pm
+	var b := BoxMesh.new()
+	b.size = Vector3(0.016, 0.55, 0.016)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(0.55, 0.65, 0.9, 0.09)
+	b.material = m
+	pluie.draw_pass_1 = b
+	pluie.amount = 2600
+	pluie.lifetime = 0.8
+	pluie.preprocess = 1.0
+	pluie.visibility_aabb = AABB(Vector3(-40, -30, -40), Vector3(80, 34, 80))
+	pluie.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pluie)
+
+func regle_qualite(q: int) -> void:
+	qualite = q
+	var vp := get_viewport()
+	vp.scaling_3d_scale = [0.6, 0.8, 1.0][q]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]
+	monde.env.glow_enabled = q >= 1
+	monde.soleil.shadow_enabled = q >= 1
+	pluie.amount = [800, 1600, 2600][q]
+	hud_sale = true
+
+func _mesure(dt: float) -> void:
+	t_mes += dt
+	n_mes += 1
+	if t_mes >= 1.0:
+		ips = n_mes / t_mes
+		if auto_q and Engine.get_frames_drawn() > 300 and ips < 38.0 and qualite > 0: regle_qualite(qualite - 1)
+		t_mes = 0.0
+		n_mes = 0
+		hud_sale = true
+
+# ---------- désigner au doigt ----------
+func _sol_ecran(pos: Vector2) -> Vector2:
+	var o := cam.cam.project_ray_origin(pos)
+	var d := cam.cam.project_ray_normal(pos)
+	var y := 0.0
+	var p := o
+	for i in 4:
+		if absf(d.y) < 0.001: break
+		p = o + d * ((y - o.y) / d.y)
+		var c := monde.case_de(p)
+		y = maxf(monde.h(c.x, c.y), -0.3)
+	return monde.case_de(p)
+
+func _pique(pos: Vector2) -> Dictionary:
+	var best := {}
+	var bd := 1e9
+	for id in vus:
+		var f: Dictionary = vus[id]
+		if not f.vu or f.mort or f.isb: continue
+		var p3: Vector3 = (f.n as Node3D).position + Vector3(0, f.haut * 0.5, 0)
+		if cam.cam.is_position_behind(p3): continue
+		var d := cam.cam.unproject_position(p3).distance_to(pos)
+		var seuil: float = 46.0 + 400.0 * f.z / cam.dist
+		if d < seuil and d < bd:
+			bd = d
+			best = f
+	if not best.is_empty(): return best
+	var c := _sol_ecran(pos)
+	for id in vus:
+		var f: Dictionary = vus[id]
+		if not f.isb or not f.vu: continue
+		var p: Vector2 = f.p1
+		if absf(c.x - p.x) <= f.z / 2.0 + 0.25 and absf(c.y - p.y) <= f.z / 2.0 + 0.25: return f
+	return {}
+
+func _a_commando() -> int:
+	for id in sel:
+		var f = vus.get(id)
+		if f != null and f.t == "explo": return id
+	return 0
+
+func _tape(pos: Vector2) -> void:
+	if fini or pause: return
+	var c := _sol_ecran(pos)
+	var N := S.N
+	c.x = clampf(c.x, 0.5, N - 0.5)
+	c.y = clampf(c.y, 0.5, N - 0.5)
+	if mode == "pose": return
+	if mode == "iem":
+		mode = ""
+		ordre(func() -> void:
+			if not S.emp_fire(moi, c.x, c.y): hud.dit("Impulsion impossible ici : zone non visible"))
+		return
+	if mode == "ultime":
+		mode = ""
+		ordre(func() -> void:
+			if not S.ult_fire(moi, c.x, c.y): hud.dit("Frappe impossible ici : zone inexplorée"))
+		return
+	if mode == "leurre":
+		mode = ""
+		ordre(func() -> void: S.capa_fire(moi, c.x, c.y))
+		return
+	var f := _pique(pos)
+	var temps := Time.get_ticks_msec() / 1000.0
+	cible_sab = 0
+	if not f.is_empty() and f.s == moi:
+		if f.isb:
+			selb = f.id
+			sel = []
+		else:
+			selb = 0
+			if dernier_tap.id == f.id and temps - dernier_tap.t < 0.45:
+				sel = []
+				for id in vus:
+					var g: Dictionary = vus[id]
+					if g.s == moi and not g.isb and g.t == f.t and not cam.cam.is_position_behind((g.n as Node3D).position):
+						var e := cam.cam.unproject_position((g.n as Node3D).position)
+						if get_viewport().get_visible_rect().has_point(e): sel.append(id)
+			else: sel = [f.id]
+			dernier_tap = {"id": f.id, "t": temps}
+		hud_sale = true
+		return
+	if not f.is_empty() and not sel.is_empty():
+		var ids := sel.duplicate()
+		var cid: int = f.id
+		if f.isb and _a_commando() != 0:
+			cible_sab = cid
+			ids.erase(_a_commando())
+		ordre(func() -> void: S.order(moi, ids, "attack", 0, 0, cid))
+		marque(f.p1.x, f.p1.y, maxf(1.0, f.z * E * 0.7), Color(1, 0.2, 0.15), 0.7)
+		return
+	if not sel.is_empty():
+		var ids := sel.duplicate()
+		var recolte: bool = S.crm[int(c.y) * N + int(c.x)] > 0
+		var k := "harvest" if recolte else ("amove" if assaut else "move")
+		ordre(func() -> void: S.order(moi, ids, k, c.x, c.y))
+		marque(c.x, c.y, 0.9, Color(0.3, 1.0, 0.5) if not assaut or recolte else Color(1.0, 0.75, 0.2), 0.6)
+		return
+	if selb != 0:
+		var b := selb
+		ordre(func() -> void: S.rally(moi, b, c.x, c.y))
+		marque(c.x, c.y, 0.8, Color(0.4, 0.7, 1.0), 0.8)
+
+func _zone_fin() -> void:
+	var r := Rect2(zone_a, zone_b - zone_a).abs()
+	sel = []
+	selb = 0
+	if r.size.length() > 20:
+		for id in vus:
+			var f: Dictionary = vus[id]
+			if f.s != moi or f.isb or f.t == "drone" or not f.vu: continue
+			var p3: Vector3 = (f.n as Node3D).position
+			if cam.cam.is_position_behind(p3): continue
+			if r.has_point(cam.cam.unproject_position(p3)): sel.append(id)
+	mode = ""
+	cam.bloque = false
+	zone_on = false
+	hud.zone(Rect2())
+	hud_sale = true
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if mode == "zone":
+			if t.pressed:
+				zone_a = t.position
+				zone_b = t.position
+				zone_on = true
+			elif zone_on: _zone_fin()
+			return
+		if t.pressed: touche[t.index] = {"p": t.position, "t": Time.get_ticks_msec(), "seul": touche.is_empty()}
+		elif touche.has(t.index):
+			var q: Dictionary = touche[t.index]
+			touche.erase(t.index)
+			if q.seul and touche.is_empty() and (t.position - q.p).length() < 16.0 and Time.get_ticks_msec() - q.t < 400: _tape(t.position)
+	elif e is InputEventScreenDrag:
+		var d := e as InputEventScreenDrag
+		if mode == "zone" and zone_on:
+			zone_b = d.position
+			hud.zone(Rect2(zone_a, zone_b - zone_a).abs())
+		elif touche.size() > 1:
+			for k in touche: touche[k].seul = false
+
+# ---------- actions venues de l'interface ----------
+func action(k: String, arg = null) -> void:
+	if fini and k != "menu": return
+	match k:
+		"pause":
+			pause = not pause
+			hud.montre_pause(pause)
+		"menu":
+			var m: Node = (load("res://menu.tscn") as PackedScene).instantiate()
+			get_tree().root.add_child(m)
+			queue_free()
+		"abandon":
+			pause = false
+			hud.montre_pause(false)
+			ordre(func() -> void: S.giveup(moi))
+			hud.dit("Autodestruction de la base engagée", true)
+		"qualite":
+			auto_q = false
+			regle_qualite((qualite + 2) % 3)
+		"armee":
+			mode = ""
+			cam.bloque = false
+			sel = []
+			selb = 0
+			for id in vus:
+				var f: Dictionary = vus[id]
+				if f.s == moi and not f.isb and f.t != "drone" and f.t != "explo": sel.append(id)
+		"zone":
+			mode = "" if mode == "zone" else "zone"
+			cam.bloque = mode == "zone"
+		"assaut": assaut = not assaut
+		"desel":
+			sel = []
+			selb = 0
+			cible_sab = 0
+			mode = ""
+			cam.bloque = false
+		"stop":
+			var ids := sel.duplicate()
+			ordre(func() -> void: S.order(moi, ids, "stop"))
+		"commando":
+			mode = ""
+			cam.bloque = false
+			for id in vus:
+				var f: Dictionary = vus[id]
+				if f.s == moi and f.t == "explo":
+					sel = [id]
+					selb = 0
+					cam.cible = (f.n as Node3D).position * Vector3(1, 0, 1)
+		"base":
+			var p0 = S.start[moi]
+			cam.cible = monde.w(p0.x, p0.y) * Vector3(1, 0, 1)
+		"capa":
+			if S.fac[moi] == "crazy":
+				mode = "leurre"
+				hud.dit("Touche l'endroit où lancer le leurre")
+			else: ordre(func() -> void: S.capa_fire(moi))
+		"saboter":
+			var cid := cible_sab
+			var com := _a_commando()
+			cible_sab = 0
+			if com != 0 and cid != 0: ordre(func() -> void: S.order(moi, [com], "sab", 0, 0, cid))
+		"iem":
+			mode = "iem"
+			hud.dit("Touche la cible de l'impulsion")
+		"ultime":
+			mode = "ultime"
+			hud.dit("Touche la cible de la frappe ultime")
+		"reparer":
+			var b := selb
+			ordre(func() -> void: S.repair(moi, b))
+		"remettre":
+			var b := selb
+			ordre(func() -> void: S.fixer(moi, b))
+		"vendre":
+			var b := selb
+			selb = 0
+			ordre(func() -> void: S.sell(moi, b))
+		"carte":
+			var t: String = arg
+			if Sim.T.has(t) and Sim.T[t].b == 1:
+				mode = "pose"
+				pose_t = t
+				pose_ok = "…"
+				sel = []
+				selb = 0
+			else:
+				ordre(func() -> void:
+					var w := S.train(moi, t)
+					if w != "": hud.dit(w))
+		"annule_carte":
+			var t: String = arg
+			ordre(func() -> void: S.cancel(moi, t))
+		"poser":
+			var t := pose_t
+			var c := pose_c
+			ordre(func() -> void:
+				var w := S.place(moi, t, c.x, c.y)
+				if w != "": hud.dit(w)
+				else: mode = "")
+		"annuler_pose": mode = ""
+		"va":
+			var v: Vector2 = arg
+			cam.cible = monde.w(v.x, v.y) * Vector3(1, 0, 1)
+	hud_sale = true
+
+func _maj_hud() -> void:
+	hud_sale = false
+	hud.maj()
+
+# ---------- captures (pour les essais sans téléphone) ----------
+func _capture() -> void:
+	var v := OS.get_environment("LZ_CAM").split_floats(",")
+	if v.size() >= 6:
+		cam.cible += Vector3(v[0], v[1], v[2])
+		cam.dist = v[3]
+		cam.lacet = v[4]
+		cam.tangage = v[5]
+	var attente := float(OS.get_environment("LZ_ATTENTE")) if OS.get_environment("LZ_ATTENTE") != "" else 3.0
+	for q in OS.get_environment("LZ_TAPS").split(";", false):
+		await get_tree().create_timer(0.5).timeout
+		var a := q.split(":")
+		if a[0] == "a": action(a[1], a[2] if a.size() > 2 else null)
+		elif a[0] == "cam": cam.cible += Vector3(float(a[1]), 0, float(a[2]))
+		else:
+			var xy := q.split_floats(",")
+			_tape(Vector2(xy[0], xy[1]))
+		print("essai ", q, " sel=", sel, " selb=", selb, " mode=", mode, " pose=", pose_ok, " lumen=", int(S.money[moi]))
+	await get_tree().create_timer(attente).timeout
+	print("images/s ", ips, " pas ", pas_ms, " ms, entités ", S.ents.size(), " tick ", S.tick, " majs ", hud.n_maj, " tache ", tache, " acc ", acc, " triangles ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " appels ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objets ", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("LZ_SHOT"))
+	get_tree().quit()

@@ -1,0 +1,417 @@
+class_name Hud
+extends CanvasLayer
+# L'interface d'une partie : tout ce qui se touche est en bas de l'écran, à portée des pouces (téléphone tenu à l'horizontale).
+
+const ONGLETS := ["Bâtir", "Troupes", "Engins", "Noyau"]
+const CYAN := Color(0.2, 0.9, 1.0)
+
+var partie: Partie
+var racine: Control
+var infos: Label
+var messages: VBoxContainer
+var mini: TextureRect
+var mini_cam: Panel
+var boite_cartes: HBoxContainer
+var boite_onglets: HBoxContainer
+var boite_actions: GridContainer
+var info_sel: Label
+var cadre_zone: Panel
+var voile_pause: Control
+var voile_fin: Control
+var b_qualite: Button
+var b_abandon: Button
+var onglet := 0
+var sig_cartes := ""
+var sig_actions := ""
+var cartes := {}
+var n_maj := 0
+var arme_abandon := 0.0
+var arme_vendre := 0.0
+
+func _style(fond: Color, bord: Color, ep := 2, rayon := 8) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fond
+	s.border_color = bord
+	s.set_border_width_all(ep)
+	s.set_corner_radius_all(rayon)
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4
+	return s
+
+func bouton(texte: String, action: Callable, taille := Vector2(104, 60), accent := CYAN) -> Button:
+	var b := Button.new()
+	b.text = texte
+	b.custom_minimum_size = taille
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_stylebox_override("normal", _style(Color(0.04, 0.06, 0.10, 0.82), accent * Color(1, 1, 1, 0.7)))
+	b.add_theme_stylebox_override("hover", _style(Color(0.04, 0.06, 0.10, 0.82), accent * Color(1, 1, 1, 0.7)))
+	b.add_theme_stylebox_override("pressed", _style(Color(0.10, 0.25, 0.32, 0.95), accent))
+	b.add_theme_stylebox_override("disabled", _style(Color(0.04, 0.05, 0.07, 0.6), Color(0.3, 0.3, 0.35, 0.6)))
+	b.pressed.connect(action)
+	return b
+
+func _ancre(c: Control, gauche: float, haut: float, droite: float, bas: float, og: float, oh: float, od: float, ob: float) -> void:
+	c.anchor_left = gauche
+	c.anchor_top = haut
+	c.anchor_right = droite
+	c.anchor_bottom = bas
+	c.offset_left = og
+	c.offset_top = oh
+	c.offset_right = od
+	c.offset_bottom = ob
+
+func _ready() -> void:
+	racine = Control.new()
+	racine.set_anchors_preset(Control.PRESET_FULL_RECT)
+	racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(racine)
+	# bandeau du haut
+	infos = Label.new()
+	infos.add_theme_font_size_override("font_size", 20)
+	infos.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	infos.add_theme_constant_override("outline_size", 6)
+	_ancre(infos, 0, 0, 1, 0, 70, 10, -70, 40)
+	infos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(infos)
+	messages = VBoxContainer.new()
+	_ancre(messages, 0.5, 0, 0.5, 0, -330, 50, 330, 240)
+	messages.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	racine.add_child(messages)
+	# carte réduite, en bas à gauche
+	var cadre := Panel.new()
+	cadre.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.7), CYAN * Color(1, 1, 1, 0.6)))
+	_ancre(cadre, 0, 1, 0, 1, 56, -196, 244, -8)
+	racine.add_child(cadre)
+	mini = TextureRect.new()
+	mini.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mini.stretch_mode = TextureRect.STRETCH_SCALE
+	mini.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ancre(mini, 0, 0, 1, 1, 4, 4, -4, -4)
+	mini.mouse_filter = Control.MOUSE_FILTER_STOP
+	mini.gui_input.connect(_mini_touche)
+	cadre.add_child(mini)
+	mini_cam = Panel.new()
+	mini_cam.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0), Color(1, 1, 1, 0.9), 1, 2))
+	mini_cam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini.add_child(mini_cam)
+	# cartes de construction, au centre en bas
+	info_sel = Label.new()
+	info_sel.add_theme_font_size_override("font_size", 17)
+	info_sel.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	info_sel.add_theme_constant_override("outline_size", 5)
+	_ancre(info_sel, 0, 1, 1, 1, 256, -172, -340, -146)
+	info_sel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_sel.clip_text = true
+	racine.add_child(info_sel)
+	boite_onglets = HBoxContainer.new()
+	_ancre(boite_onglets, 0, 1, 1, 1, 256, -144, -340, -100)
+	boite_onglets.add_theme_constant_override("separation", 6)
+	racine.add_child(boite_onglets)
+	for i in ONGLETS.size():
+		var b := bouton(ONGLETS[i], _onglet.bind(i), Vector2(108, 42))
+		b.toggle_mode = true
+		boite_onglets.add_child(b)
+	boite_cartes = HBoxContainer.new()
+	_ancre(boite_cartes, 0, 1, 1, 1, 256, -96, -340, -8)
+	boite_cartes.add_theme_constant_override("separation", 6)
+	racine.add_child(boite_cartes)
+	# actions, en bas à droite
+	boite_actions = GridContainer.new()
+	boite_actions.columns = 3
+	boite_actions.add_theme_constant_override("h_separation", 6)
+	boite_actions.add_theme_constant_override("v_separation", 6)
+	_ancre(boite_actions, 1, 1, 1, 1, -334, -266, -56, -8)
+	boite_actions.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	racine.add_child(boite_actions)
+	cadre_zone = Panel.new()
+	cadre_zone.add_theme_stylebox_override("panel", _style(Color(0.2, 0.9, 1.0, 0.12), CYAN, 2, 2))
+	cadre_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cadre_zone.visible = false
+	racine.add_child(cadre_zone)
+	_pause()
+
+func _voile(titre: String, couleur: Color) -> VBoxContainer:
+	var v := ColorRect.new()
+	v.color = Color(0, 0, 0.03, 0.72)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.mouse_filter = Control.MOUSE_FILTER_STOP
+	racine.add_child(v)
+	var c := VBoxContainer.new()
+	c.set_anchors_preset(Control.PRESET_CENTER)
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	c.grow_vertical = Control.GROW_DIRECTION_BOTH
+	c.add_theme_constant_override("separation", 12)
+	c.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(c)
+	var t := Label.new()
+	t.text = titre
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 54)
+	t.add_theme_color_override("font_color", couleur)
+	c.add_child(t)
+	return c
+
+func _pause() -> void:
+	var c := _voile("PAUSE", CYAN)
+	voile_pause = c.get_parent()
+	c.add_child(bouton("Reprendre", partie.action.bind("pause"), Vector2(360, 66)))
+	b_qualite = bouton("Qualité", partie.action.bind("qualite"), Vector2(360, 66))
+	c.add_child(b_qualite)
+	b_abandon = bouton("Abandonner (autodestruction)", _abandon, Vector2(360, 66), Color(1, 0.3, 0.2))
+	c.add_child(b_abandon)
+	c.add_child(bouton("Retour au menu", partie.action.bind("menu"), Vector2(360, 66)))
+	voile_pause.visible = false
+
+func _abandon() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	if t - arme_abandon < 4.0: partie.action("abandon")
+	else:
+		arme_abandon = t
+		b_abandon.text = "Confirmer : touche encore"
+
+func montre_pause(oui: bool) -> void:
+	voile_pause.visible = oui
+	b_abandon.text = "Abandonner (autodestruction)"
+	arme_abandon = 0.0
+
+func fin(gagne: bool, S: Sim) -> void:
+	var c := _voile("VICTOIRE" if gagne else "DÉFAITE", Color(0.3, 1.0, 0.5) if gagne else Color(1.0, 0.3, 0.25))
+	voile_fin = c.get_parent()
+	var st: Dictionary = S.st[partie.moi]
+	var l := Label.new()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 22)
+	l.text = "Durée %d min %02d s%s\nUnités formées %d, perdues %d\nEnnemis détruits %d, bâtiments rasés %d\nLumen récolté %d" % [int(S.t) / 60, int(S.t) % 60, " (mort subite)" if S.over.sd == 1 else "", st.made, st.lost, st.kill, st.razed, int(st.lum)]
+	c.add_child(l)
+	c.add_child(bouton("Retour au menu", partie.action.bind("menu"), Vector2(360, 66)))
+
+func dit(texte: String, fort := false) -> void:
+	if messages.get_child_count() > 4: messages.get_child(0).queue_free()
+	var l := Label.new()
+	l.text = texte
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 24 if fort else 19)
+	l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if fort else Color(0.9, 0.95, 1.0))
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	l.add_theme_constant_override("outline_size", 7)
+	messages.add_child(l)
+	var t := l.create_tween()
+	t.tween_interval(5.0 if fort else 3.5)
+	t.tween_property(l, "modulate:a", 0.0, 0.6)
+	t.tween_callback(l.queue_free)
+
+func zone(r: Rect2) -> void:
+	cadre_zone.visible = r.size.length() > 4
+	cadre_zone.position = r.position
+	cadre_zone.size = r.size
+
+func _onglet(i: int) -> void:
+	onglet = i
+	sig_cartes = ""
+	partie.hud_sale = true
+
+func _mini_touche(e: InputEvent) -> void:
+	var p := Vector2(-1, -1)
+	if e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed: p = (e as InputEventScreenTouch).position
+	elif e is InputEventScreenDrag: p = (e as InputEventScreenDrag).position
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed: p = (e as InputEventMouseButton).position
+	elif e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & 1) != 0: p = (e as InputEventMouseMotion).position
+	if p.x < 0: return
+	var N: int = partie.S.N
+	partie.action("va", Vector2(clampf(p.x / mini.size.x, 0, 1) * N, clampf(p.y / mini.size.y, 0, 1) * N))
+
+# ---------- mise à jour (appelée entre deux pas des règles) ----------
+func maj() -> void:
+	var S: Sim = partie.S
+	var moi: int = partie.moi
+	n_maj += 1
+	var enn := ""
+	for s in S.n:
+		if s != moi and S.dead[s] == 0: enn += (" " if enn != "" else "") + str(S.res[s])
+	infos.text = "LUMEN %d      UNITÉS %d/%d      RÉSERVE %d (ennemi %s)      %02d:%02d      %d images/s" % [int(S.money[moi]), S.pop(moi), Sim.CAP, S.res[moi], enn, int(S.t) / 60, int(S.t) % 60, roundi(partie.ips)]
+	if S.sd > 0: infos.text += "      MORT SUBITE %d s" % maxi(0, int(S.sd - S.t))
+	_maj_cartes(S, moi)
+	_maj_actions(S, moi)
+	_maj_sel(S, moi)
+	if n_maj % 2 == 0: _maj_mini(S, moi)
+	b_qualite.text = "Qualité : " + ["Basse", "Moyenne", "Haute"][partie.qualite] + (" (auto)" if partie.auto_q else "")
+
+func _liste(S: Sim, moi: int) -> Array:
+	var f: Dictionary = Sim.FACTIONS[S.fac[moi]]
+	if onglet == 0: return Sim.BUILD
+	if onglet == 1: return f.troops
+	if onglet == 2: return [f.moto, "char", "frelon", "mortier"]
+	return ["drone", "noyau2", "noyau3", "blindage", "surtension", "soutes"]
+
+func _maj_cartes(S: Sim, moi: int) -> void:
+	var l := _liste(S, moi)
+	var sig := str(onglet) + str(l) + partie.mode
+	for i in boite_onglets.get_child_count(): (boite_onglets.get_child(i) as Button).set_pressed_no_signal(i == onglet)
+	if sig != sig_cartes:
+		sig_cartes = sig
+		for c in boite_cartes.get_children(): c.queue_free()
+		cartes = {}
+		if partie.mode == "pose":
+			boite_cartes.add_child(bouton("POSER ICI", partie.action.bind("poser"), Vector2(230, 84), Color(0.3, 1.0, 0.5)))
+			boite_cartes.add_child(bouton("Annuler", partie.action.bind("annuler_pose"), Vector2(150, 84), Color(1.0, 0.4, 0.3)))
+			var e := Label.new()
+			e.add_theme_font_size_override("font_size", 18)
+			e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			e.custom_minimum_size = Vector2(260, 84)
+			boite_cartes.add_child(e)
+			cartes["_pose"] = e
+		else:
+			for t in l:
+				var b := bouton("", partie.action.bind("carte", t), Vector2(122, 84))
+				b.add_theme_font_size_override("font_size", 15)
+				boite_cartes.add_child(b)
+				var x := bouton("–", partie.action.bind("annule_carte", t), Vector2(34, 30), Color(1.0, 0.4, 0.3))
+				x.position = Vector2(86, 2)
+				x.visible = false
+				b.add_child(x)
+				cartes[t] = [b, x]
+	if partie.mode == "pose":
+		var d: Dictionary = Sim.T[partie.pose_t]
+		(cartes["_pose"] as Label).text = "%s (%d lumen)\n%s" % [d.n, d.cost, "Déplace la carte pour choisir l'endroit" if partie.pose_ok == "" else partie.pose_ok]
+		return
+	# files d'attente
+	var nq := {}
+	var pr := {}
+	for e in S.ents:
+		if e.s == moi and e.isb:
+			for i in e.q.size():
+				var q: Dictionary = e.q[i]
+				nq[q.t] = nq.get(q.t, 0) + 1
+				if i == 0: pr[q.t] = maxf(pr.get(q.t, 0.0), 1.0 - q.l / q.m)
+	for t in cartes:
+		var b: Button = cartes[t][0]
+		var d := Sim.def(t)
+		var w := S.why_not(moi, t)
+		var txt: String = "%s\n%d" % [d.n, d.cost]
+		if nq.has(t): txt += "\n×%d  %d %%" % [nq[t], int(pr.get(t, 0.0) * 100)]
+		elif w != "" and w != "Lumen insuffisant": txt += "\n" + w
+		b.text = txt
+		b.modulate = Color(1, 1, 1, 1) if w == "" else Color(0.62, 0.62, 0.68, 0.95)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		(cartes[t][1] as Button).visible = nq.has(t)
+
+func _maj_actions(S: Sim, moi: int) -> void:
+	var a: Array = []       # [clé, texte, couleur]
+	var rouge := Color(1.0, 0.4, 0.3)
+	var or_ := Color(1.0, 0.8, 0.25)
+	var com = S.commando(moi)
+	if partie.cible_sab != 0 and S.sab_fait[moi] == 0: a.append(["saboter", "SABOTER\n(une seule fois)", rouge])
+	if not partie.sel.is_empty():
+		a.append(["stop", "Halte", CYAN])
+		a.append(["desel", "Lâcher", CYAN])
+	if partie.selb != 0:
+		var b = S.map.get(partie.selb)
+		if b != null:
+			if b.sab == 1 and b.fix <= 0: a.append(["remettre", "Remettre\nen état", or_])
+			elif b.hp < b.mhp: a.append(["reparer", "Réparer" if not b.rep else "Arrêter\nréparation", CYAN])
+			a.append(["vendre", "Vendre", rouge])
+		a.append(["desel", "Lâcher", CYAN])
+	if S.ult_ready(moi): a.append(["ultime", "ULTIME", or_])
+	if S.lv[moi] >= 2: a.append(["iem", "IEM" if S.emp_ready(moi) else "IEM %d s" % int(S.emp[moi] - S.t), CYAN if S.emp_ready(moi) else Color(0.4, 0.4, 0.45)])
+	if com != null:
+		var pret: bool = S.capa_ready(moi)
+		a.append(["capa", Sim.CAPA[S.fac[moi]].n if pret else "%s %d s" % [Sim.CAPA[S.fac[moi]].n, int(S.cap_t[moi] - S.t)], or_ if pret else Color(0.4, 0.4, 0.45)])
+		a.append(["commando", "Commando", CYAN])
+	else: a.append(["base", "Commando\n%d s" % maxi(0, int(S.resp[moi] - S.t)), Color(0.4, 0.4, 0.45)])
+	a.append(["assaut", "Ordre :\nassaut" if partie.assaut else "Ordre :\nmarche", or_ if partie.assaut else CYAN])
+	a.append(["zone", "Zone" if partie.mode != "zone" else "Trace\nla zone", CYAN if partie.mode != "zone" else or_])
+	a.append(["armee", "Armée", CYAN])
+	a.append(["base", "Base", CYAN])
+	a.append(["pause", "Pause", CYAN])
+	var sig := ""
+	for q in a: sig += q[0] + q[1] + "|"
+	if sig == sig_actions: return
+	sig_actions = sig
+	for c in boite_actions.get_children():
+		boite_actions.remove_child(c)
+		c.queue_free()
+	# on remplit depuis le bas : les boutons permanents restent toujours au même endroit
+	var vides := (3 - a.size() % 3) % 3
+	for i in vides:
+		var v := Control.new()
+		v.custom_minimum_size = Vector2(88, 58)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		boite_actions.add_child(v)
+	for q in a:
+		var b := bouton(q[1], partie.action.bind(q[0]), Vector2(88, 58), q[2])
+		b.add_theme_font_size_override("font_size", 15)
+		boite_actions.add_child(b)
+	var lignes := int(ceil(a.size() / 3.0))
+	boite_actions.offset_top = -8 - lignes * 64
+
+func _maj_sel(S: Sim, moi: int) -> void:
+	var txt := ""
+	if partie.selb != 0:
+		var b = S.map.get(partie.selb)
+		if b != null:
+			txt = "%s  %d %%" % [Sim.T[b.t].n, int(100 * b.hp / b.mhp)]
+			if b.prog < 1: txt += "  en construction %d %%" % int(b.prog * 100)
+			if b.sab == 1: txt += "  SABOTÉ" + ("  remise en état %d s" % int(b.fix) if b.fix > 0 else "  : touche « Remettre en état »")
+			elif not b.q.is_empty(): txt += "  file : %d" % b.q.size()
+			if b.t == "caserne" or b.t == "usine" or b.t == "noyau": txt += "  (touche le sol pour fixer le point de ralliement)"
+	elif not partie.sel.is_empty():
+		var c := {}
+		for id in partie.sel:
+			var u = S.map.get(id)
+			if u != null: c[Sim.T[u.t].n] = c.get(Sim.T[u.t].n, 0) + 1
+		for k in c: txt += ("%d %s   " % [c[k], k])
+		if partie.cible_sab != 0: txt = "Commando : confirme le sabotage avec le bouton rouge"
+	else:
+		for e in S.ents:
+			if e.s == moi and e.isb and e.sab == 1 and e.fix <= 0: txt = "Un de tes bâtiments ne répond plus…"
+	if partie.mode == "zone": txt = "Trace un rectangle au doigt autour de tes unités"
+	info_sel.text = txt
+
+func _maj_mini(S: Sim, moi: int) -> void:
+	var N := S.N
+	var d := PackedByteArray()
+	d.resize(N * N * 3)
+	var V: PackedByteArray = S.vis[moi]
+	var X: PackedByteArray = S.expl[moi]
+	for i in N * N:
+		var r := 58
+		var g := 56
+		var b := 70
+		var t := S.ter[i]
+		if t == 1:
+			r = 112; g = 112; b = 128
+		elif t == 2:
+			r = 14; g = 60; b = 84
+		elif t == 3:
+			r = 90; g = 70; b = 60
+		if S.cr[i] > 1:
+			r = 30; g = 230; b = 250
+		var k := 256 if V[i] == 1 else (140 if X[i] == 1 else 0)
+		d[i * 3] = (r * k) >> 8
+		d[i * 3 + 1] = (g * k) >> 8
+		d[i * 3 + 2] = (b * k) >> 8
+	for e in S.ents:
+		if e.s != moi and not S.sees(moi, e): continue
+		var col: Color = Partie.COUL[S.fac[e.s]]
+		var z: int = maxi(2, Sim.T[e.t].size) if e.isb else 2
+		var x0 := int(e.x - z / 2.0)
+		var y0 := int(e.y - z / 2.0)
+		for y in range(maxi(0, y0), mini(N, y0 + z)):
+			for x in range(maxi(0, x0), mini(N, x0 + z)):
+				var i := (y * N + x) * 3
+				d[i] = int(col.r * 255)
+				d[i + 1] = int(col.g * 255)
+				d[i + 2] = int(col.b * 255)
+	var img := Image.create_from_data(N, N, false, Image.FORMAT_RGB8, d)
+	if mini.texture == null: mini.texture = ImageTexture.create_from_image(img)
+	else: (mini.texture as ImageTexture).update(img)
+	if OS.get_environment("LZ_SHOT") != "" and n_maj < 6: print("mini ", mini.size, " ", mini.texture, " ", mini.global_position)
+	var c: Vector2 = partie.monde.case_de(partie.cam.cible)
+	var k2: float = mini.size.x / N
+	var l: float = partie.cam.dist * 0.55 / Monde.E
+	mini_cam.position = Vector2((c.x - l * 0.8) * k2, (c.y - l * 0.5) * k2)
+	mini_cam.size = Vector2(l * 1.6 * k2, l * 1.0 * k2)
