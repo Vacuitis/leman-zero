@@ -8,6 +8,7 @@ uniform sampler2D orm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bruit : repeat_enable, filter_linear_mipmap;
 uniform float pluie = 1.0;
 uniform float echelle = 0.11;
+uniform vec3 reflet_ciel : source_color = vec3(0.10, 0.09, 0.22);
 varying vec3 wp;
 
 void vertex() {
@@ -56,4 +57,7 @@ void fragment() {
 	vec3 plat = vec3(0.5 + rp.x, 0.5 + rp.y, 1.0);
 	NORMAL_MAP = mix(n, plat, flaque);
 	NORMAL_MAP_DEPTH = mix(0.8, 1.0, flaque);
+	// Les flaques renvoient un peu de la lueur du ciel de nuit, plus fort en vue rasante.
+	float rasant = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 3.0);
+	EMISSION = reflet_ciel * flaque * (0.25 + 1.6 * rasant) + reflet_ciel * humide * 0.08;
 }

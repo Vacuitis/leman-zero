@@ -24,6 +24,7 @@ var auto := true
 var t_boum := 3.0
 var tex_rond: GradientTexture2D
 var robots: Array[Robot] = []
+var avance := false
 
 func _ready() -> void:
 	randomize()
@@ -73,6 +74,23 @@ func _ambiance() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.12
+	avance = RenderingServer.get_current_rendering_method() == "forward_plus"
+	if avance:
+		# Rendu avancé : brume en volume traversée par les lumières, vrais reflets sur le sol mouillé, ombres de contact.
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_density = 0.007
+		env.volumetric_fog_albedo = Color(0.75, 0.8, 1.0)
+		env.volumetric_fog_emission = Color(0.0, 0.0, 0.0)
+		env.volumetric_fog_ambient_inject = 0.15
+		env.volumetric_fog_length = 90.0
+		env.volumetric_fog_anisotropy = 0.5
+		env.fog_density = 0.003
+		env.ssr_enabled = true
+		env.ssr_max_steps = 56
+		env.ssr_fade_in = 0.1
+		env.ssr_fade_out = 2.0
+		env.ssao_enabled = true
+		env.ssao_intensity = 1.6
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -611,7 +629,7 @@ func _process(dt: float) -> void:
 	if t_mesure >= 1.0:
 		var ips := n_mesure / t_mesure
 		var vp := get_viewport().get_visible_rect().size
-		etiquette.text = "%d images/s   %s\nLéman Zéro natif, démonstration 1\nModèles : J. Linietsky et F. Calabró (CC-BY 3.0)" % [roundi(ips), RenderingServer.get_video_adapter_name()]
+		etiquette.text = "%d images/s   %s\nLéman Zéro natif, démonstration 2%s\nModèles : J. Linietsky et F. Calabró (CC-BY 3.0)" % [roundi(ips), RenderingServer.get_video_adapter_name(), " (rendu avancé)" if avance else ""]
 		# Réglage automatique : si l'image saccade, on descend d'un cran.
 		if auto and Engine.get_frames_drawn() > 240 and ips < 40.0 and qualite > 0:
 			_regle_qualite(qualite - 1)
