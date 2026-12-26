@@ -218,7 +218,9 @@ if (window.LZA) {
     mortier: tc => new Mesher().raw('tank4', team(tc, /^Main_Light$/), .88).box(.36, .012, .3, tc, -.2, .4, 0, null, 1.8),
     tourelle: tc => new Mesher().raw('tdouble', team(tc, /^Orange$/, { Orange: [tc, 1.8] }), .96), tourelle_t: tc => new Mesher().raw('tdouble_t', null, .96).box(.2, .03, .26, tc, -.08, .5, 0, null, 1.6),
     frelon: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
-    drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84), moto: (tc, lv, fac) => ride(tc, fac, 0), flammeuse: (tc, lv, fac) => ride(tc, fac, 1) };
+    drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84),
+    // Lame fantôme : cyber-assassin au sabre (kit cyberpunk Quaternius), avec ses propres animations
+    lame: tc => new Mesher().raw(posed('ninja'), n => n === 'Main' ? 0x4a5474 : n === 'Black' ? 0x1c1a26 : n === 'Accent' ? [tc, 1.7] : n === 'Accent_Dark' ? dim(tc, .6) : /^Blade/.test(n) ? [0xeaf6ff, 2.6] : n === 'Material' ? [tc, 3] : null, 1.12), moto: (tc, lv, fac) => ride(tc, fac, 0), flammeuse: (tc, lv, fac) => ride(tc, fac, 1) };
   // bâtiments : modules de base spatiale arrondis, habillés aux couleurs de la faction
   const skin = (tc, glass) => (nm, hex) => hex === '#acacac' ? 0x77719c : hex === '#747474' ? (glass ? [glass, 1.5] : 0x2c2940) : hex === '#646464' ? [tc, 1.7] : hex === '#f4f4f4' ? [0x2f6fe0, 1.3] : hex === '#343434' ? [K.win, 2.2] : null;
   // Noyau propre à chaque faction : garage (Crazy), temple à flèches (Priests), salle en briques (Tough), tour en bois à étages (Yakuzas)
