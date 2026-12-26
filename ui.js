@@ -41,7 +41,23 @@ function musicTick() {
     MU.step++; MU.next += T16; }
 }
 setInterval(musicTick, 60);
-window.LZdbg = { MU, get AC() { return AC; } }; // pour les tests automatiques
+window.LZdbg = { MU, get AC() { return AC; }, vox: (f, g) => { lastVox = -9; voice(f, g); } }; // pour les tests automatiques
+// Voix des unités, fabriquées par le code : une source riche en harmoniques passe dans deux filtres « voyelle », avec un timbre par faction.
+const VOX = { crazy: { f: 210, w: 'sawtooth', syl: [[1, 1.5, 800, 1300, .11], [1.5, 1.2, 650, 1900, .13]], n: .5 }, priest: { f: 150, w: 'square', syl: [[1, 1, 400, 2200, .14], [1.335, 1.335, 350, 2400, .2]], ring: 55 },
+  tough: { f: 92, w: 'sawtooth', syl: [[1.1, .8, 550, 950, .2]], n: .25 }, yakuza: { f: 180, w: 'sawtooth', syl: [[1.3, 1, 750, 1500, .08], [1, .75, 500, 1000, .1]] } };
+let lastVox = -9;
+function voice(fac, go) {
+  if (!opt.sound || !AC || AC.state !== 'running' || demo || now - lastVox < 1.4) return; const v = VOX[fac]; if (!v) return; lastVox = now;
+  let t = AC.currentTime + .01; const syl = go ? v.syl : v.syl.slice(0, 1), det = 1 + (Math.random() - .5) * .08;
+  for (const [p0, p1, f1, f2, d] of syl) { const o = AC.createOscillator(), g = AC.createGain(), mix = AC.createGain(); o.type = v.w; o.frequency.setValueAtTime(v.f * p0 * det, t); o.frequency.linearRampToValueAtTime(v.f * p1 * det, t + d);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .015); g.gain.setValueAtTime(.16, t + d * .6); g.gain.linearRampToValueAtTime(0, t + d);
+    for (const [fq, q, k] of [[f1, 7, 1], [f2, 9, .6]]) { const b = AC.createBiquadFilter(), bg = AC.createGain(); b.type = 'bandpass'; b.frequency.value = fq; b.Q.value = q; bg.gain.value = k; o.connect(b).connect(bg).connect(mix); }
+    if (v.ring) { const m = AC.createOscillator(), mg = AC.createGain(); m.frequency.value = v.ring; mg.gain.value = .5; m.connect(mg).connect(mix.gain); m.start(t); m.stop(t + d + .02); }
+    mix.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .02);
+    if (v.n) { const n = AC.sampleRate * d | 0, bf = AC.createBuffer(1, n, AC.sampleRate), dd = bf.getChannelData(0); for (let i = 0; i < n; i++) dd[i] = (Math.random() * 2 - 1) * (1 - i / n); const sr = AC.createBufferSource(), ng = AC.createGain(), nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = f2; nf.Q.value = 2; sr.buffer = bf; ng.gain.value = .06 * v.n; sr.connect(nf).connect(ng).connect(AC.destination); sr.start(t); }
+    t += d + .03; }
+}
+const voxSel = L => { const u = L.find(e => !T[e.t].b && T[e.t].arm === 'inf'); if (u) voice(S.fac[ME], 0); };
 function snd(k) {
   if (!opt.sound || !AC || AC.state !== 'running' || demo) return;
   if (k !== 'ui' && k !== 'ok' && k !== 'err') MU.heat = Math.min(1.6, MU.heat + (k === 'ult' || k === 'bigboom' ? .5 : k === 'alert' || k === 'siren' ? .3 : .07));
@@ -158,21 +174,21 @@ function tap(p, touch, shift) {
     else if (now - lastTap.t < .4 && lastTap.type === e.t) { const [w, h] = V.size(); select([...V.scr.values()].filter(o => o.e.s === ME && o.e.t === e.t && o.x > 0 && o.y > 0 && o.x < w && o.y < h).map(o => o.e)); }
     else if (shift) { ui.sel.has(e.id) ? ui.sel.delete(e.id) : ui.sel.add(e.id); selbar(); }
     else select([e]);
-    lastTap = { t: now, type: e.t }; snd('ui'); return;
+    lastTap = { t: now, type: e.t }; snd('ui'); if (e.s === ME) voxSel([e]); return;
   }
-  if (e) { if (units.length) { Z.cmd.order(S, ME, units.map(u => u.id), 'attack', e.x, e.y, e.id); V.event({ k: 'order', x: e.x, y: e.y, c: '255,90,80' }, now); snd('ui'); } else select([e]); return; }
+  if (e) { if (units.length) { Z.cmd.order(S, ME, units.map(u => u.id), 'attack', e.x, e.y, e.id); V.event({ k: 'order', x: e.x, y: e.y, c: '255,90,80' }, now); snd('ui'); if (units.some(u => T[u.t].arm === 'inf')) voice(S.fac[ME], 1); } else select([e]); return; }
   if (!g || g.x < 0 || g.y < 0 || g.x >= S.N || g.y >= S.N) return;
   if (units.length) {
     const cr = S.crm[(g.y | 0) * S.N + (g.x | 0)] > 0 && units.some(u => u.t === 'drone');
     Z.cmd.order(S, ME, units.map(u => u.id), cr ? 'harvest' : ui.retreat ? 'move' : 'amove', g.x, g.y);
-    V.event({ k: 'order', x: g.x, y: g.y, c: cr ? '255,79,216' : ui.retreat ? '255,255,255' : '90,255,150' }, now); snd('ui'); if (ui.retreat) { ui.retreat = false; selbar(); }
+    V.event({ k: 'order', x: g.x, y: g.y, c: cr ? '255,79,216' : ui.retreat ? '255,255,255' : '90,255,150' }, now); snd('ui'); if (units.some(u => T[u.t].arm === 'inf')) voice(S.fac[ME], 1); if (ui.retreat) { ui.retreat = false; selbar(); }
   } else { const b = mine()[0]; if (b && T[b.t].b && !['reacteur', 'tourelle', 'labo'].includes(b.t)) { Z.cmd.rally(S, ME, b.id, g.x, g.y); toast('Point de ralliement fixé'); snd('ui'); } else if (ui.sel.size) { ui.sel.clear(); selbar(); } }
 }
 function boxSelect(b) {
   const x0 = Math.min(b.x0, b.x1), x1 = Math.max(b.x0, b.x1), y0 = Math.min(b.y0, b.y1), y1 = Math.max(b.y0, b.y1);
   let L = [...V.scr.values()].filter(o => o.e.s === ME && !T[o.e.t].b && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1).map(o => o.e);
   if (L.some(e => T[e.t].w)) L = L.filter(e => T[e.t].w);
-  if (L.length) { select(L); snd('ui'); }
+  if (L.length) { select(L); snd('ui'); voxSel(L); }
   setBoxMode(false);
 }
 function setBoxMode(v) { ui.boxMode = v; $('bbox').setAttribute('aria-pressed', v); }
