@@ -1,0 +1,81 @@
+# Fabrique l'application Android de la version native (moteur Godot, dossier natif/) et la publie dans les « Releases » du dépôt.
+name: Application Android native
+on:
+  push:
+    branches: [claude/project-thread-kbovja]
+    paths: ['natif/**', '.github/workflows/natif.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GODOT: 4.7.1
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Moteur et modèles d'export (gardés en cache)
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT }}-android-v1
+      - name: Télécharger le moteur
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$GODOT.stable
+          cd ~/godot
+          B=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          curl -sSL -o g.zip $B/Godot_v$GODOT-stable_linux.x86_64.zip && unzip -q g.zip && rm g.zip
+          mv Godot_v* godot
+          curl -sSL -o t.zip $B/Godot_v$GODOT-stable_export_templates.tpz
+          unzip -q -j t.zip 'templates/android_*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/$GODOT.stable
+          rm t.zip
+          ls -la ~/.local/share/godot/export_templates/$GODOT.stable
+      - name: Clé de signature stable (gardée hors du dépôt)
+        uses: actions/cache@v4
+        with:
+          path: cle-natif.keystore
+          key: cle-natif-v1
+      - name: Réglages
+        run: |
+          [ -f cle-natif.keystore ] || keytool -genkeypair -keystore cle-natif.keystore -storepass android -keypass android -alias lz -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Leman Zero,O=Leman Zero,C=CH"
+          mkdir -p ~/.config/godot
+          V=${GODOT%.*}
+          cat > ~/.config/godot/editor_settings-$V.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$PWD/cle-natif.keystore"
+          export/android/debug_keystore_user = "lz"
+          export/android/debug_keystore_pass = "android"
+          EOT
+          sed -i 's/^          //' ~/.config/godot/editor_settings-$V.tres
+          cat ~/.config/godot/editor_settings-$V.tres
+          ls $ANDROID_HOME/build-tools
+      - name: Construire l'APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/cle-natif.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: lz
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          cd natif
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          mkdir -p build
+          ~/godot/godot --headless --path . --import 2>&1 | tail -20 || true
+          ~/godot/godot --headless --path . --export-release Android build/leman-zero-natif.apk 2>&1 | tail -60
+          ls -la build
+          test -s build/leman-zero-natif.apk
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-natif --yes --cleanup-tag 2>/dev/null || true
+          gh release create android-natif natif/build/leman-zero-natif.apk --target ${{ github.sha }} --prerelease --title "Léman Zéro Natif (démonstration)" --notes "Version native en cours de construction, fabriquée automatiquement. Télécharge leman-zero-natif.apk sur ton téléphone et ouvre-le pour l'installer. Elle s'installe à côté de l'autre version."
