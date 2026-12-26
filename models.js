@@ -213,11 +213,14 @@ if (window.LZA) {
     if (flame) m.cyl(.03, .04, .3, 6, K.steel, .34, .5, .13, [0, 0, -H]).cyl(.03, .04, .3, 6, K.steel, .34, .5, -.13, [0, 0, -H]).cyl(0, .045, .14, 6, K.warn, .56, .5, .13, [0, 0, -H], 3).cyl(0, .045, .14, 6, K.warn, .56, .5, -.13, [0, 0, -H], 3).cyl(.05, 0, .2, 6, K.warn, -.72, .2, .12, [0, 0, -H], 3);
     return m; };
   const BK = [1.25, [1.3, 1.05, 1.3], -.2, .05];
+  const FRY = {};
   const pro = { char: tc => new Mesher().raw('tank3', team(tc, /^Main_Light$/), .9).box(.5, .012, .1, tc, -.05, .365, .28, null, 1.8).box(.5, .012, .1, tc, -.05, .365, -.28, null, 1.8), char_t: tc => new Mesher().raw('tank3_t', team(tc, /^Main$/), .9),
     percerail: tc => new Mesher().raw(posed('walker'), team(tc, /^Main$/), .78),
     mortier: tc => new Mesher().raw('tank4', team(tc, /^Main_Light$/), .88).box(.36, .012, .3, tc, -.2, .4, 0, null, 1.8),
     tourelle: tc => new Mesher().raw('tdouble', team(tc, /^Orange$/, { Orange: [tc, 1.8] }), .96), tourelle_t: tc => new Mesher().raw('tdouble_t', null, .96).box(.2, .03, .26, tc, -.08, .5, 0, null, 1.6),
-    frelon: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
+    frelon0: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
+    // Frelon : un vaisseau léger différent par faction (pack de vaisseaux Quaternius)
+    frelon: (tc, lv, fac) => window.LZA['fr_' + fac] ? new Mesher().raw('fr_' + fac, (nm, hex) => { const c = new THREE.Color(hex), l = (c.r + c.g + c.b) / 3; return c.r > c.b * 1.6 ? [tc, 1.35] : l > .2 ? 0x8f95b8 : l > .05 ? 0x4a4f72 : 0x1c1a2a; }, FRY[fac] ? .95 : .95, 0, .0, 0, FRY[fac] || 0).box(.04, .04, .1, K.cyan, -.46 * (FRY[fac] ? -1 : 1), .1, 0, null, 3) : pro.frelon0(tc),
     drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84),
     // Lame fantôme : cyber-assassin au sabre (kit cyberpunk Quaternius), avec ses propres animations
     lame: tc => new Mesher().raw(posed('ninja'), n => n === 'Main' ? 0x4a5474 : n === 'Black' ? 0x1c1a26 : n === 'Accent' ? [tc, 1.7] : n === 'Accent_Dark' ? dim(tc, .6) : /^Blade/.test(n) ? [0xeaf6ff, 2.6] : n === 'Material' ? [tc, 3] : null, 1.12),
