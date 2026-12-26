@@ -527,7 +527,7 @@ function step(S) {
   separate(S);
   // mort subite : quand plus aucun camp n'a de réserve, il reste 3 minutes ; ensuite le camp le plus fort (bâtiments et unités restants) l'emporte
   if (S.res && !S.over && S.tick % 40 === 0) { const live = S.fac.map((_, i) => i).filter(i => !S.dead[i]);
-    if (live.length > 1 && live.every(i => S.res[i] < 1)) { if (!S.sd) { S.sd = t + 180; S.ev.push({ k: 'sdwarn' }); } else if (t >= S.sd) { const sc = i => S.ents.reduce((a, e) => a + (e.s === i ? e.hp : 0), 0); live.sort((a, b) => sc(b) - sc(a)); S.over = { win: live[0], t, sd: 1 }; S.ev.push({ k: 'over' }); } } }
+    if (live.length > 1 && (t > 3000 || live.every(i => S.res[i] < 1))) { /* réserves vides, ou 50 minutes de jeu : mort subite */ if (!S.sd) { S.sd = t + 180; S.ev.push({ k: 'sdwarn' }); } else if (t >= S.sd) { const sc = i => S.ents.reduce((a, e) => a + (e.s === i ? e.hp : 0), 0); live.sort((a, b) => sc(b) - sc(a)); S.over = { win: live[0], t, sd: 1 }; S.ev.push({ k: 'over' }); } } }
   // morts
   if (S.ents.some(e => e.hp <= 0)) {
     for (const e of S.ents) if (e.hp <= 0) { S.map.delete(e.id); if (T[e.t].b) stamp(S, e, 0); }

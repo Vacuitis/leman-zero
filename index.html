@@ -28,6 +28,9 @@ button[aria-pressed=true]{background:var(--team);border-color:#fff;color:#080612
 #top .gem{width:11px;height:11px;background:var(--lum);transform:rotate(45deg);box-shadow:0 0 8px var(--lum)}
 #top svg{width:14px;height:14px}
 #top .low{color:var(--bad)}
+#resv{position:absolute;top:162px;right:6px;display:flex;gap:8px;padding:2px 9px;border-radius:11px;background:#0007;font-size:12px;font-weight:600;pointer-events:none;white-space:nowrap}
+#resv i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:3px}
+#resv .out{opacity:.4;text-decoration:line-through}
 #clock{margin-left:auto;color:var(--dim)}
 #bpause{min-height:34px;height:34px;padding:0 10px;font-weight:700}
 #mini{position:absolute;top:46px;right:6px;width:112px;height:112px;border:1px solid var(--line);border-radius:6px;background:#000;touch-action:none}
@@ -98,6 +101,7 @@ th{color:var(--dim);font-weight:600;font-size:12.5px}
       <span id="clock">00:00</span>
       <button id="bpause" aria-label="Pause">II</button>
     </div>
+    <div id="resv" title="Réserve restante de chaque faction"></div>
     <canvas id="mini" width="168" height="168"></canvas>
     <div id="hint" hidden></div>
     <button id="alert" hidden></button>
