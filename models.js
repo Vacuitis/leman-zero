@@ -173,7 +173,7 @@ function man(fac, tc) {
   // corps élargis exprès : à l'échelle d'un jeu de stratégie, des proportions réalistes seraient illisibles
   if (fac === 'crazy') m.raw(posed('m_crazy'), n => /^Red/.test(n) ? [tc, 1.6] : n === 'Black' ? 0x3a3446 : null, [1.5, 1, 1.5]).cyl(0, .05, .14, 5, K.light, -.02, .8, .25).cyl(0, .05, .14, 5, K.light, -.02, .8, -.25).box(.1, .04, .54, K.dark, -.02, .725, 0)
     .cyl(0, .05, .2, 4, tc, .07, 1, 0, [0, 0, -.35], 2).cyl(0, .055, .24, 4, tc, -.01, 1.03, 0, null, 2).cyl(0, .055, .22, 4, tc, -.09, 1.01, 0, [0, 0, .4], 2).cyl(0, .05, .18, 4, tc, -.16, .95, 0, [0, 0, .8], 2);
-  else if (fac === 'tough') m.raw(posed('m_tough'), n => n === 'Red_Dark' ? tc : n === 'Hair' ? K.dark : null, [1.8, .98, 1.8]).box(.22, .03, .5, K.light, .07, .67, 0, null, 1.5).box(.21, .03, .46, K.light, .07, .58, 0, null, 1.5).box(.13, .035, .13, K.light, .05, .67, .36, null, 1.5).box(.13, .035, .13, K.light, .05, .67, -.36, null, 1.5);
+  else if (fac === 'tough') m.raw(posed('m_tough'), n => n === 'Red_Dark' ? tc : n === 'Hair' ? K.dark : null, [1.8, .98, 1.8]).box(.22, .03, .5, 0x9aa0b4, .07, .67, 0).box(.21, .03, .46, 0x9aa0b4, .07, .58, 0).box(.13, .035, .13, 0x9aa0b4, .05, .67, .36).box(.13, .035, .13, 0x9aa0b4, .05, .67, -.36);
   else if (fac === 'priest') m.raw(posed('m_priest'), n => n === 'Visor' ? [K.cyan, 3] : n === 'Swat' ? 0x5868a8 : n === 'Skin' ? K.light : 0x3a4470, [1.5, .95, 1.5]).cyl(.19, .31, .46, 9, 0x3a4470, 0, .23, 0).cyl(.32, .32, .035, 9, tc, 0, .03, 0, null, 1.6).box(.04, .4, .12, tc, .23, .27, 0, null, 1.5)
     .box(.03, .16, .17, K.light, .045, .875, 0).box(.02, .035, .05, K.cyan, .065, .895, .045, null, 3.2).box(.02, .035, .05, K.cyan, .065, .895, -.045, null, 3.2);
   else m.raw(posed('m_yakuza'), n => n === 'Tie' ? [tc, 2.2] : n === 'Hair' ? 0x0e0c12 : n === 'Suit' ? 0x2c3444 : null, [1.5, .95, 1.5]).box(.03, .035, .19, 0x0e0c12, .09, .885, 0).box(.09, .045, .1, tc, .2, .7, .245, null, 2).box(.09, .045, .1, tc, .18, .6, -.23, null, 2).box(.02, .2, .05, tc, .1, .62, 0, null, 2);
@@ -190,7 +190,7 @@ function hero(fac, tc) {
   else if (fac === 'priest') m.raw(posed('x_priest'), n => n === 'SciFi_Light_Accent' ? tc : n === 'SciFi_Light' ? K.light : n === 'SciFi_Main' ? 0x4a5a94 : n === 'SciFi_MainDark' ? 0x2c3350 : null, S)
     .box(.02, .04, .06, K.cyan, .13, 1.0, .05, null, 3.4).box(.02, .04, .06, K.cyan, .13, 1.0, -.05, null, 3.4).add(new THREE.TorusGeometry(.2, .018, 5, 18), K.cyan, 0, 1.2, 0, [H, 0, 0], 3);
   else if (fac === 'tough') m.raw(posed('x_tough'), n => n === 'Green' ? new THREE.Color(tc).multiplyScalar(.6).getHex() : n === 'LightGreen' ? tc : n === 'Hair' ? K.dark : null, [1.85, 1.1, 1.85])
-    .box(.24, .03, .52, K.light, .04, .78, 0, null, 1.5).box(.14, .04, .14, K.light, .03, .78, .38, null, 1.5).box(.14, .04, .14, K.light, .03, .78, -.38, null, 1.5).cyl(.07, .035, .6, 8, K.light, -.2, .75, -.1, [.5, 0, 0]);
+    .box(.24, .03, .52, 0x9aa0b4, .04, .78, 0).box(.14, .04, .14, 0x9aa0b4, .03, .78, .38).box(.14, .04, .14, 0x9aa0b4, .03, .78, -.38).cyl(.07, .035, .6, 8, K.light, -.2, .75, -.1, [.5, 0, 0]);
   else m.raw(posed('x_yakuza'), n => n === 'Suit' ? 0xe6e0d6 : n === 'Tie' ? [tc, 2.4] : n === 'Hair' ? 0x0e0c12 : n === 'White' ? 0x1a1820 : null, S)
     .box(.03, .04, .2, 0x0e0c12, .1, .995, 0).box(.02, .22, .06, tc, .11, .7, 0, null, 2.2).box(.7, .025, .05, K.light, -.16, .72, 0, [.9, 0, .9], 1.9).box(.14, .04, .07, K.dark, -.16, .5, .14, [.9, 0, .9]);
   // équipement d'exploration commun : fusil, sac à antenne, balise et halo au sol

@@ -2680,5 +2680,1301 @@
 "t": 0.78,
 "pivot": "origin",
 "keep": 1
+},
+{
+"n": "m_crazy_i0",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_crazy_i1",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_crazy_i2",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_crazy_i3",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_yakuza_i0",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_yakuza_i1",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_yakuza_i2",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_yakuza_i3",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_tough_i0",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_tough_i1",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_tough_i2",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_tough_i3",
+"f": "modular_men/Beach.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_priest_i0",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_priest_i1",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_priest_i2",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "m_priest_i3",
+"f": "modular_men/Swat.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"grid": 56,
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_crazy_i0",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_crazy_i1",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_crazy_i2",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_crazy_i3",
+"f": "modular_men/Punk.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_priest_i0",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_priest_i1",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_priest_i2",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_priest_i3",
+"f": "modular_men/Spacesuit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_tough_i0",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_tough_i1",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_tough_i2",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_tough_i3",
+"f": "modular_men/Adventurer.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_yakuza_i0",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_yakuza_i1",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.25,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_yakuza_i2",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.5,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
+},
+{
+"n": "x_yakuza_i3",
+"f": "modular_men/Suit.glb",
+"h": 1,
+"pivot": "^Hips$",
+"at": [
+"HandR",
+"Head",
+"Chest"
+],
+"keep": 1,
+"rt": {
+"f": "ultimate_space_pack/Astronaut_FinnTheFrog-transformed.glb",
+"a": "Idle",
+"t": 0.75,
+"skip": "Arm|Hand|Shoulder"
+},
+"pose": {
+"^UpperArmR": [
+-1.3,
+0.8,
+0
+],
+"^UpperArmL": [
+-1.3,
+-0.8,
+0
+],
+"^LowerArmR": [
+0.9,
+0,
+0
+],
+"^LowerArmL": [
+0.25,
+0,
+0
+]
+}
 }
 ]
