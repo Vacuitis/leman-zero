@@ -19,7 +19,7 @@ func _init() -> void:
 			pire = maxi(pire, Time.get_ticks_usec() - t1)
 			maxu = maxi(maxu, S.ents.size())
 			for e in S.ev:
-				if e.k in ["sab", "fixed", "respawn", "capa"]: vus[e.k] = str(vus.get(e.k, "")) + " %d(c%d)" % [int(S.t), e.s]
+				if e.k in ["sab", "fixed", "respawn", "capa", "poi", "prime"]: vus[e.k] = str(vus.get(e.k, "")) + " %d(c%d)" % [int(S.t), e.s]
 			S.ev.clear()
 			if S.tick % 1200 == 0: print("  t=%d s entités %d lumen %s pire %.1f ms, %.2f ms/pas" % [int(S.t), S.ents.size(), str(S.money.map(func(v): return int(v))), pire / 1000.0, float(Time.get_ticks_msec() - t0) / S.tick])
 		var d := Time.get_ticks_msec() - t0

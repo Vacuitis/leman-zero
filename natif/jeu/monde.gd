@@ -29,6 +29,7 @@ var modeles := {}
 var alea := RandomNumberGenerator.new()
 var kit: Kit
 var qualite := 2
+var lieux: Array = []
 
 func prepare(sim: Sim) -> void:
 	S = sim
@@ -41,6 +42,7 @@ func prepare(sim: Sim) -> void:
 	_eau()
 	_decor()
 	_cristaux()
+	_lieux()
 	maj_brouillard(true)
 
 # ---------- repères ----------
@@ -335,6 +337,80 @@ func degage(tx: int, ty: int, z: int) -> void:
 				for n in decor_case[i]: (n as Node3D).queue_free()
 				decor_case.erase(i)
 	decor = decor.filter(func(d): return is_instance_valid(d.n) and not (d.n as Node).is_queued_for_deletion())
+
+# ---------- lieux gardés ----------
+func _lieux() -> void:
+	var violet := Color(0.7, 0.3, 1.0)
+	for i in S.pois.size():
+		var P: Dictionary = S.pois[i]
+		var r := Node3D.new()
+		if P.k == "grotte":
+			for k in 3:
+				var a := k * 2.1 + 0.4
+				var roc := modele("rock_face_01" if k != 1 else "rock_face_02", 5.5, true)
+				roc.position = Vector3(cos(a) * 2.3, -0.4, sin(a) * 2.3)
+				roc.rotation.y = -a + PI / 2
+				r.add_child(roc)
+		else:
+			for k in 2:
+				var c := kit.piece("prop_container2" if k == 0 else "prop_container3")
+				var tz: Vector3 = c.get_meta("taille")
+				c.scale = Vector3.ONE * (5.0 / maxf(tz.x, tz.z))
+				c.position = Vector3(0, 0, -1.6 + k * 3.2)
+				r.add_child(c)
+			var toit := kit.piece("prop_container4bare1")
+			var tz2: Vector3 = toit.get_meta("taille")
+			toit.scale = Vector3.ONE * (5.0 / maxf(tz2.x, tz2.z))
+			toit.position = Vector3(0, 2.1, 0)
+			toit.rotation.y = PI / 2
+			r.add_child(toit)
+		var o := OmniLight3D.new()
+		o.light_color = violet
+		o.light_energy = 4.0
+		o.omni_range = 10.0
+		o.position = Vector3(0, 2.6, 0)
+		r.add_child(o)
+		var l := Label3D.new()
+		l.text = "LIEU GARDÉ"
+		l.font_size = 110
+		l.pixel_size = 0.008
+		l.modulate = violet * 2.2
+		l.shaded = false
+		l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		l.position = Vector3(0, 5.6, 0)
+		r.add_child(l)
+		var fa := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.05
+		cy.bottom_radius = 0.2
+		cy.height = 30.0
+		cy.radial_segments = 8
+		var mf := StandardMaterial3D.new()
+		mf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mf.albedo_color = Color(violet.r, violet.g, violet.b, 0.35)
+		cy.material = mf
+		fa.mesh = cy
+		fa.position = Vector3(0, 16, 0)
+		fa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.add_child(fa)
+		_pose(r, P.x, P.y, 0.0)
+		r.rotation.y = 0.0
+		lieux.append({"n": r, "lampe": o, "texte": l, "faisceau": mf, "etat": 0})
+
+func maj_lieux(couleurs: Dictionary) -> void:
+	for i in lieux.size():
+		var P: Dictionary = S.pois[i]
+		var L: Dictionary = lieux[i]
+		if P.etat == L.etat: continue
+		L.etat = P.etat
+		var col: Color = couleurs[S.fac[P.s]]
+		(L.lampe as OmniLight3D).light_color = col
+		(L.texte as Label3D).text = "CONQUIS"
+		if L.has("garde"): (L.garde as Node3D).visible = false
+		(L.texte as Label3D).modulate = col * 2.2
+		(L.faisceau as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.2)
 
 # ---------- lumen ----------
 func _cristaux() -> void:

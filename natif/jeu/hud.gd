@@ -411,6 +411,14 @@ func _maj_mini(S: Sim, moi: int) -> void:
 				d[i] = int(col.r * 255)
 				d[i + 1] = int(col.g * 255)
 				d[i + 2] = int(col.b * 255)
+	for P in S.pois:
+		if X[int(P.y) * N + int(P.x)] == 0: continue
+		for y in range(int(P.y) - 1, int(P.y) + 2):
+			for x in range(int(P.x) - 1, int(P.x) + 2):
+				var i := (y * N + x) * 3
+				d[i] = 200 if P.etat == 0 else 255
+				d[i + 1] = 90 if P.etat == 0 else 255
+				d[i + 2] = 255
 	var img := Image.create_from_data(N, N, false, Image.FORMAT_RGB8, d)
 	if mini.texture == null: mini.texture = ImageTexture.create_from_image(img)
 	else: (mini.texture as ImageTexture).update(img)

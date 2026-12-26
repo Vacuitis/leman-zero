@@ -144,6 +144,8 @@ var rng := RandomNumberGenerator.new()
 var grille_g: AStarGrid2D
 var grille_h: AStarGrid2D
 var terrain_change := false
+var pois: Array = []
+var duel = null
 var sab_fait: Array = []
 var resp: Array = []
 var cap_t: Array = []
@@ -329,6 +331,27 @@ func gen_map() -> void:
 			for p in props:
 				if hyp(p.x - (j % N) - 0.5, p.y - (j / N) - 0.5) < 3: seul = false
 			if seul: ter[j] = 0
+	# lieux gardés : une grotte, un hangar... à prendre avec le commando
+	pois = []
+	var np := 2 if n == 2 else 3
+	var te := 0
+	while pois.size() < np and te < 600:
+		te += 1
+		var x := 6 + int(rnd() * (N - 12))
+		var y := 6 + int(rnd() * (N - 12))
+		var bad := false
+		for a in range(-1, 2):
+			for b in range(-1, 2):
+				var j := (y + b) * N + x + a
+				if ter[j] != 0 or crm[j] > 0: bad = true
+		for q in start:
+			if hyp(q.x - x, q.y - y) < 18: bad = true
+		for f in fields:
+			if hyp(f.x - x, f.y - y) < 6: bad = true
+		for q in pois:
+			if hyp(q.x - x, q.y - y) < 14: bad = true
+		if bad: continue
+		pois.append({"x": x + 0.5, "y": y + 0.5, "k": "grotte" if pois.size() % 2 == 0 else "hangar", "etat": 0, "s": -1, "prime": pois.size() % 2})
 	var k0 := int(rnd() * Q)
 	var s2: Array = []
 	var f2: Array = []
@@ -340,19 +363,19 @@ func gen_map() -> void:
 	fields = f2
 
 # ---------- sauvegarde ----------
-const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine"]
+const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel"]
 var graine := 1
 
 # Tout l'état de la partie, en un bloc d'octets à écrire dans un fichier.
 func sauve() -> PackedByteArray:
-	var d := {"rng": rng.state, "version": 1}
+	var d := {"rng": rng.state, "version": 2}
 	for k in A_GARDER: d[k] = get(k)
 	return var_to_bytes(d)
 
 static func charge(octets: PackedByteArray) -> Sim:
 	prepare()
 	var d = bytes_to_var(octets)
-	if not (d is Dictionary) or d.get("version", 0) != 1: return null
+	if not (d is Dictionary) or d.get("version", 0) != 2: return null
 	var S := Sim.new()
 	for k in A_GARDER: S.set(k, d[k])
 	S.rng.seed = S.graine
@@ -958,6 +981,8 @@ func can_place(s: int, tt: String, tx: int, ty: int, margin := false) -> String:
 				if occ[i] != 0 or crm[i] > 0: return "Trop serré"
 	var cx := tx + z / 2.0
 	var cy := ty + z / 2.0
+	for q in pois:
+		if absf(q.x - cx) < z / 2.0 + 1.6 and absf(q.y - cy) < z / 2.0 + 1.6: return "Lieu gardé"
 	var lim := 18.0 if tt == "raffinerie" else 7.0
 	var ok := false
 	var any := false
@@ -1073,7 +1098,19 @@ func order(s: int, ids: Array, k: String, x := 0.0, y := 0.0, tid := 0) -> void:
 		for u in us:
 			u.tg = 0
 			halt(u)
-			if k == "sab":
+			if k == "poi":
+				if u.t == "explo" and tid >= 0 and tid < pois.size() and pois[tid].etat == 0:
+					var o := _o("poi")
+					o.id = tid
+					u.o = o
+				else:
+					var o := _o("move")
+					o.x = x
+					o.y = y
+					o.xy = true
+					u.o = o
+				go(u, x, y, 1.5)
+			elif k == "sab":
 				if u.t == "explo" and tg != null and tg.isb and tg.s != s and sab_fait[s] == 0:
 					var o := _o("sab")
 					o.id = tid
@@ -1145,6 +1182,29 @@ func sell(s: int, id: int) -> void:
 func fixer(s: int, id: int) -> void:
 	var b = map.get(id)
 	if b != null and b.s == s and b.isb and b.sab == 1 and b.fix <= 0: b.fix = float(T[b.t].time)
+
+func _poi_gagne(s: int, P: Dictionary) -> void:
+	P.etat = 1
+	P.s = s
+	if P.prime == 0: money[s] += 1500
+	else:
+		var chez = null
+		for e in ents:
+			if e.s == s and e.isb and (chez == null or e.t == "noyau"): chez = e
+		if chez != null:
+			for i in 10: spawn(s, FACTIONS[fac[s]].troops[0], chez.x + cos(i * 0.63) * 3.0, chez.y + sin(i * 0.63) * 3.0)
+	ev.append({"k": "prime", "s": s, "p": P.prime, "x": P.x, "y": P.y})
+
+# Fin du combat au tour par tour joué par le joueur : `morts` = unités perdues pendant le combat.
+func duel_fin(gagne: bool, morts: Array) -> void:
+	if duel == null: return
+	var P: Dictionary = pois[duel.poi]
+	for id in (morts if gagne else duel.ids):
+		var e = map.get(id)
+		if e != null: e.hp = 0.0
+	if gagne: _poi_gagne(duel.s, P)
+	ev.append({"k": "poi", "s": duel.s, "win": gagne, "x": P.x, "y": P.y})
+	duel = null
 
 func commando(s: int):
 	for e in ents:
@@ -1557,8 +1617,34 @@ func step_u(u: Dictionary) -> void:
 			else:
 				u.cap = 0.0
 				if u.path == null and u.want == null: go(u, cible.x, cible.y, T[cible.t].size / 2.0 + 1.0)
+	if o.k == "poi":
+		var P: Dictionary = pois[o.id]
+		if P.etat != 0 or duel != null: _repos(u)
+		elif hyp(u.x - P.x, u.y - P.y) < 2.4:
+			halt(u)
+			_repos(u)
+			var gr: Array = [u]
+			var autres: Array = []
+			for e in near(u, 5.0):
+				if e.s == u.s and not e.isb and e.t != "drone" and e.t != "explo" and e.hp > 0: autres.append(e)
+			autres.sort_custom(func(a, b): return hyp(a.x - u.x, a.y - u.y) < hyp(b.x - u.x, b.y - u.y))
+			for e in autres:
+				if gr.size() < 7: gr.append(e)
+			var ids: Array = []
+			for e in gr: ids.append(e.id)
+			if ai[u.s] != null:
+				# les autres camps ne jouent pas le combat : une chance sur deux
+				var gagne := rnd() < 0.5
+				if gagne: _poi_gagne(u.s, P)
+				else:
+					for e in gr: e.hp = 0.0
+				ev.append({"k": "poi", "s": u.s, "win": gagne, "x": P.x, "y": P.y})
+			else:
+				duel = {"s": u.s, "poi": o.id, "ids": ids}
+				ev.append({"k": "duel", "s": u.s, "x": P.x, "y": P.y})
+		elif u.path == null and u.want == null: go(u, P.x, P.y, 1.5)
 	if o.k == "harvest": harvest(u)
-	elif o.k == "sab": pass
+	elif o.k == "sab" or o.k == "poi": pass
 	elif d.w != "":
 		var e = map.get(u.tg) if u.tg != 0 else null
 		if e != null and (not can_hit(u, e) or not sees(u.s, e)): e = null
@@ -1891,7 +1977,7 @@ func think(s: int) -> void:
 	for b in ents:
 		if b.s == s and b.isb and b.sab == 1 and b.fix <= 0 and rnd() < LEVELS[A.l].think / 12.0: fixer(s, b.id)
 	var cmd = commando(s)
-	if cmd != null and sab_fait[s] == 0 and t > 240 and cmd.o.k != "sab":
+	if cmd != null and sab_fait[s] == 0 and t > 240 and cmd.o.k != "sab" and cmd.o.k != "poi":
 		var but = null
 		var note := -1.0
 		for id in A.seenB:
@@ -1904,7 +1990,19 @@ func think(s: int) -> void:
 		if but != null:
 			cmd.g = 8
 			order(s, [cmd.id], "sab", 0, 0, but.id)
-	if cmd != null and cmd.g == 8 and cmd.o.k != "sab" and sab_fait[s] == 1: cmd.g = 0
+	if cmd != null and cmd.o.k != "sab" and cmd.o.k != "poi" and t > A.get("poi_t", 170.0):
+		A["poi_t"] = t + 200.0 + rnd() * 120.0
+		var meilleur := -1
+		var md := 1e9
+		for i in pois.size():
+			var q := hyp(pois[i].x - cmd.x, pois[i].y - cmd.y)
+			if pois[i].etat == 0 and q < md:
+				md = q
+				meilleur = i
+		if meilleur >= 0:
+			cmd.g = 8
+			order(s, [cmd.id], "poi", pois[meilleur].x, pois[meilleur].y, meilleur)
+	if cmd != null and cmd.g == 8 and cmd.o.k != "sab" and cmd.o.k != "poi" and sab_fait[s] == 1: cmd.g = 0
 	if cmd != null and cmd.o.k == "sab" and t - cmd.lh < 1.0 and capa_ready(s):
 		var a2 := atan2(cmd.y - me.y, cmd.x - me.x) + PI / 2
 		capa_fire(s, cmd.x + cos(a2) * 8, cmd.y + sin(a2) * 8)

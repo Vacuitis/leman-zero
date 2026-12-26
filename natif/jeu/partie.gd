@@ -60,6 +60,7 @@ var pluie: GPUParticles3D
 var marques: Array = []
 var hud_sale := true
 var pas_ms := 0.0
+var tactique: Tactique = null
 var fil := Thread.new()
 var sem := Semaphore.new()
 var verrou := Mutex.new()
@@ -82,6 +83,12 @@ func _ready() -> void:
 			if S != null: garde = v
 	if S == null:
 		S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", [])})
+	if OS.get_environment("LZ_TOUT") != "":
+		var tout := PackedByteArray()
+		tout.resize(S.N * S.N)
+		tout.fill(1)
+		S.expl[moi] = tout
+		S.vis[moi] = tout
 	monde = Monde.new()
 	add_child(monde)
 	monde.prepare(S)
@@ -100,6 +107,15 @@ func _ready() -> void:
 		cam.cible = garde.cam[0]
 		cam.dist = garde.cam[1]
 		cam.lacet = garde.cam[2]
+	for L in monde.lieux:
+		var g := _unite("char", moi, Color(0.5, 0.1, 0.9))
+		(g.n as Node3D).position = Vector3(2.6, 0, 2.6)
+		(g.n as Node3D).rotation.y = 0.8
+		(L.n as Node3D).add_child(g.n)
+		_joue(g, "idle")
+		L["garde"] = g.n
+	if OS.get_environment("LZ_POI") != "" and not S.pois.is_empty():
+		cam.cible = monde.w(S.pois[int(OS.get_environment("LZ_POI"))].x, S.pois[int(OS.get_environment("LZ_POI"))].y) * Vector3(1, 0, 1)
 	_marqueurs()
 	_pluie()
 	_fantome()
@@ -475,9 +491,9 @@ func _arme(t: String, col: Color) -> Node3D:
 	else: boite(a, Vector3(0.05, 0.3, 0.09), Vector3(0, 0.12, 0), sombre, false)
 	return a
 
-func _unite(t: String, s: int) -> Dictionary:
+func _unite(t: String, s: int, couleur = null) -> Dictionary:
 	var fac: String = S.fac[s]
-	var col: Color = COUL[fac]
+	var col: Color = COUL[fac] if couleur == null else couleur
 	var d: Dictionary = Sim.T[t]
 	var r := Node3D.new()
 	var f := {"n": r, "corps": null, "tour": null, "haut": 1.8, "vol": 0.0, "ap": null, "clips": {}, "humain": false}
@@ -500,11 +516,11 @@ func _unite(t: String, s: int) -> Dictionary:
 		f.haut = a.size.y * e + 0.3
 		ap = _trouve(m, "AnimationPlayer")
 		if t == "flammeuse": _teinte(m, Color(1.0, 0.35, 0.05), 0.45, _cache_teinte("fl" + fac))
-		else: _teinte(m, col, 0.22, _cache_teinte("e" + fac))
+		else: _teinte(m, col, 0.22 if couleur == null else 0.6, _cache_teinte("e" + col.to_html()))
 	elif t == "char":
 		m = (load(TPS + "enemies/red_robot/model/red_robot.glb") as PackedScene).instantiate()
 		m.scale = Vector3.ONE * 0.92
-		_teinte(m, col, 0.3, _cache_teinte("c" + fac))
+		_teinte(m, col, 0.3 if couleur == null else 0.65, _cache_teinte("c" + col.to_html()))
 		ap = _trouve(m, "AnimationPlayer")
 		f.haut = 2.7
 	elif t == "explo":
@@ -633,8 +649,8 @@ func _process(dt: float) -> void:
 			file_ordres.clear()
 			hud_sale = true
 		if hud_sale: _maj_hud()
-		if not pause and S.over == null: acc = minf(acc + dt, 0.25)
-		if acc >= Sim.DT and not pause and S.over == null:
+		if not pause and S.over == null and tactique == null: acc = minf(acc + dt, 0.25)
+		if acc >= Sim.DT and not pause and S.over == null and tactique == null:
 			acc -= Sim.DT
 			tache = 1
 			pas_fini = false
@@ -673,13 +689,16 @@ func _apres_pas() -> void:
 	for q in S.ev: _evenement(q)
 	S.ev.clear()
 	if S.tick % 5 == 1: monde.maj_brouillard()
-	if S.tick % 20 == 3: monde.maj_cristaux()
+	if S.tick % 20 == 3:
+		monde.maj_cristaux()
+		monde.maj_lieux(COUL)
 	if S.terrain_change:
 		S.terrain_change = false
 		monde.maree()
 	if mode == "pose": pose_ok = S.why_not(moi, pose_t)
 	if mode == "pose" and pose_ok == "": pose_ok = S.can_place(moi, pose_t, pose_c.x, pose_c.y)
 	if S.tick % 4 == 0: hud_sale = true
+	if S.duel != null and tactique == null and S.duel.s == moi: _ouvre_duel()
 	if S.over != null and not fini:
 		fini = true
 		DirAccess.remove_absolute(SAUVEGARDE)
@@ -759,6 +778,42 @@ func _affiche(dt: float) -> void:
 		else:
 			var u := fmod(temps * 1.5, 1.0)
 			(m.n as Node3D).scale = Vector3.ONE * m.r * (0.85 + 0.15 * u)
+
+# ---------- combat au tour par tour contre un gardien ----------
+func _ouvre_duel() -> void:
+	var gr: Array = []
+	for id in S.duel.ids:
+		var e = S.map.get(id)
+		if e != null and e.hp > 0: gr.append(e)
+	if gr.is_empty():
+		S.duel_fin(false, [])
+		return
+	sauver_si_possible()
+	tactique = Tactique.new()
+	tactique.partie = self
+	tactique.combat = Tac.depuis(gr, S.tick + S.graine)
+	add_child(tactique)
+	hud.racine.visible = false
+	cam.bloque = true
+	sel = []
+	selb = 0
+	mode = ""
+
+func duel_termine(gagne: bool, morts: Array) -> void:
+	S.duel_fin(gagne, morts)
+	tactique.queue_free()
+	tactique = null
+	cam.cam.make_current()
+	cam.bloque = false
+	hud.racine.visible = true
+	hud_sale = true
+
+func sauver_si_possible() -> void:
+	if tache == -1 and S.over == null and S.gu == null:
+		var fa := FileAccess.open(SAUVEGARDE, FileAccess.WRITE)
+		if fa != null:
+			fa.store_var({"sim": S.sauve(), "cam": [cam.cible, cam.dist, cam.lacet]})
+			fa.close()
 
 # ---------- effets ----------
 func _vu(x: float, y: float) -> bool:
@@ -963,6 +1018,13 @@ func _evenement(q: Dictionary) -> void:
 		if _vu(q.x, q.y):
 			eclair(monde.w(q.x, q.y, 3.0), Color(0.4, 0.6, 1.0), 26.0, 12.0, 0.9)
 			marque(q.x, q.y, 4.2 * E, Color(0.4, 0.6, 1.0), 1.2)
+	elif k == "duel":
+		pass
+	elif k == "poi":
+		if q.s == moi: hud.dit("Lieu conquis !" if q.win else "Le gardien a tenu bon : ton groupe est perdu", true)
+		else: hud.dit("L'ennemi a pris un lieu gardé" if q.win else "Un commando ennemi a échoué face à un gardien")
+	elif k == "prime":
+		if q.s == moi: hud.dit("Butin : 1 500 lumen" if q.p == 0 else "Butin : dix combattants arrivent à ta base", true)
 	elif k == "tidewarn": hud.dit("Marée de lumen dans 25 secondes : les rives vont bouger", true)
 	elif k == "tide": hud.dit("La marée de lumen redessine les rives", true)
 	elif k == "sdwarn": hud.dit("Réserves épuisées : mort subite dans 3 minutes", true)
@@ -1132,6 +1194,15 @@ func _tape(pos: Vector2) -> void:
 		mode = ""
 		ordre(func() -> void: S.capa_fire(moi, c.x, c.y))
 		return
+	if _a_commando() != 0:
+		for i in S.pois.size():
+			var P: Dictionary = S.pois[i]
+			if P.etat == 0 and Sim.hyp(P.x - c.x, P.y - c.y) < 2.2:
+				var ids0 := sel.duplicate()
+				ordre(func() -> void: S.order(moi, ids0, "poi", P.x, P.y, i))
+				marque(P.x, P.y, 2.4, Color(0.7, 0.3, 1.0), 1.0)
+				hud.dit("Le commando et son escorte vont affronter le gardien")
+				return
 	var f := _pique(pos)
 	var temps := Time.get_ticks_msec() / 1000.0
 	cible_sab = 0
@@ -1337,7 +1408,14 @@ func _capture() -> void:
 	for q in OS.get_environment("LZ_TAPS").split(";", false):
 		await get_tree().create_timer(0.5).timeout
 		var a := q.split(":")
-		if a[0] == "a": action(a[1], a[2] if a.size() > 2 else null)
+		if a[0] == "duel":
+			S.duel = {"s": moi, "poi": 0, "ids": S.ents.filter(func(e): return e.s == moi and not e.isb and e.t != "drone").map(func(e): return e.id)}
+		elif a[0] == "t": tactique._tape(Vector2(float(a[1]), float(a[2])))
+		elif a[0] == "tfin": tactique._fin_tour()
+		elif a[0] == "tauto":
+			await tactique._auto()
+			await get_tree().create_timer(3.5).timeout
+		elif a[0] == "a": action(a[1], a[2] if a.size() > 2 else null)
 		elif a[0] == "cam": cam.cible += Vector3(float(a[1]), 0, float(a[2]))
 		else:
 			var xy := q.split_floats(",")
