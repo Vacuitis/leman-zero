@@ -99,6 +99,7 @@ function drain() {
     if (e.k === 'shot') { if (near) snd(e.w); }
     else if (e.k === 'die') { if (near) snd(e.b ? 'bigboom' : 'boom'); if (e.b && e.s === ME) { alertMsg('Bâtiment perdu : ' + T[e.t].n, e.x, e.y); V.ping(e.x, e.y, '#ff5a4f', now); } }
     else if (e.k === 'hit') { if (e.s === ME && (e.b || S.map.get(e.id)?.t === 'drone') && S.t - lastAttack > 12 && !S.strikes.length) { lastAttack = S.t; alertMsg(e.b ? 'Ta base est attaquée' : 'Tes drones sont attaqués', e.x, e.y); V.ping(e.x, e.y, '#ff5a4f', now); snd('alert'); } }
+    else if (e.k === 'sdwarn') { snd('siren'); alertMsg('Mort subite : toutes les réserves sont vides. Dans 3 minutes, le camp le plus fort l’emporte.', undefined, undefined, 8); }
     else if (e.k === 'tidewarn') { snd('alert'); toast('La marée de lumen monte : le rivage va changer dans 25 secondes !'); }
     else if (e.k === 'tide') { const c = { ...V.cam }; V.load(S, ME); Object.assign(V.cam, c); snd('alert'); toast('La marée a redessiné le rivage.'); }
     else if (e.k === 'pact') { if (e.v === ME && Math.abs(S.t - (window._pact ?? -999)) > 90) { window._pact = S.t; snd('alert'); toast('Tu domines : les autres factions se liguent contre toi !'); } }
@@ -244,7 +245,7 @@ function hint() {
 function hud() {
   if (now > toastT) $('toast').hidden = true; if (now > alertT) $('alert').hidden = true;
   if (now < hudT) return; hudT = now + .2;
-  const p = S.pw[ME]; $('money').textContent = Math.floor(S.money[ME]); $('pw').textContent = p.p - p.c; $('power').classList.toggle('low', p.low); $('pop').textContent = Z.pop(S, ME) + '/' + Z.CAP; $('clock').textContent = clock(S.t);
+  const p = S.pw[ME]; $('money').textContent = Math.floor(S.money[ME]); $('pw').textContent = p.p - p.c; $('power').classList.toggle('low', p.low); $('pop').textContent = Z.pop(S, ME) + '/' + Z.CAP + (S.res ? ' · ' + S.res[ME] : ''); $('clock').textContent = clock(S.t);
   cards(); const has = Z.has(S, ME, 'labo');
   $('bemp').hidden = !has; if (has) { const l = S.emp[ME] - S.t; $('bemp').textContent = l > 0 ? 'IEM ' + Math.ceil(l) + ' s' : 'IEM'; $('bemp').style.opacity = l > 0 ? .5 : 1; }
   $('bult').hidden = !Z.cmd.ultReady(S, ME);

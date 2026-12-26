@@ -2,6 +2,7 @@
 (function (root) {
 'use strict';
 const DT = 1 / 20;
+const RES = 100; // réserve : nombre total de places d'unités de combat qu'un camp peut créer dans une partie (les drones n'y comptent pas)
 const CAP = 50; // nombre maximal d'unités par camp
 
 // Bâtiments : size = côté en cases, pw = énergie produite (+) ou consommée (-)
@@ -186,7 +187,7 @@ function create(o) {
   const S = { v: 3, n, seed: o.seed | 0, rs: o.seed | 0, N: o.N || SIZE[n], t: 0, tick: 0, nid: 1, ents: [], proj: [], over: null, dead: fill(0),
     fac: o.fac || Object.keys(FACTIONS).slice(0, n), lvl, auto: o.auto || sides.map(s => s ? lvl : null),
     money: fill(1300), inc: fill(1), up: sides.map(() => ({})), emp: fill(0), lv: fill(1), ult: fill(0), strikes: [], st: sides.map(() => ({ kill: 0, lost: 0, lum: 0, made: 0, razed: 0 })), ai: fill(null) };
-  genMap(S); init(S); S.tide = Math.round((n > 2 ? 400 : 230) + rnd(S) * 80); // la marée de lumen arrive une fois par partie
+  S.res = fill(RES); genMap(S); init(S); S.tide = Math.round((n > 2 ? 400 : 230) + rnd(S) * 80); // la marée de lumen arrive une fois par partie
   S.auto.forEach((l, s) => { if (l) { S.ai[s] = { l, next: s * 0.13, wave: 0, seen: {}, seenB: {}, gv: 0, razed: {} }; S.inc[s] = LEVELS[l].inc; } S.inc[s] *= FACTIONS[S.fac[s]].eco || 1; });
   for (const s of sides) {
     const p = S.start[s], b = addBuilding(S, s, 'noyau', p.x - 1, p.y - 1, true);
@@ -435,14 +436,14 @@ function canPlace(S, s, t, tx, ty, margin) {
   return ok || !any ? '' : 'Trop loin de la base';
 }
 const cmd = {
-  whyNot(S, s, t) { const d = def(t); if (CORE[t]) { const l = t === 'noyau2' ? 2 : 3; if (S.lv[s] >= l) return 'Acquis'; if (S.lv[s] < l - 1) return 'Requiert niveau 2'; if (!has(S, s, 'noyau')) return 'Requiert Noyau'; if (!has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (S.ents.some(e => e.s === s && e.t === 'noyau' && e.q.some(q => q.t === t))) return 'En cours'; } else if (T[t]) { if (!allowed(S.fac[s], t)) return 'Réservé à une autre faction'; if (d.at && !has(S, s, d.at)) return 'Requiert ' + T[d.at].n; if (d.req && !has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (!d.b && pop(S, s) + (T[t] && T[t].pp || 1) > CAP) return 'Maximum ' + CAP + ' unités'; if (d.uniq && S.ents.some(e => e.s === s && (e.t === t || (e.q && e.q.some(q => q.t === t))))) return 'Un seul à la fois'; } else { if (!has(S, s, 'labo')) return 'Requiert Labo'; if (S.up[s][t]) return 'Acquis'; if (S.ents.some(e => e.s === s && e.t === 'labo' && e.q.some(q => q.t === t))) return 'En cours'; } if (S.money[s] < d.cost) return 'Lumen insuffisant'; return ''; },
+  whyNot(S, s, t) { const d = def(t); if (CORE[t]) { const l = t === 'noyau2' ? 2 : 3; if (S.lv[s] >= l) return 'Acquis'; if (S.lv[s] < l - 1) return 'Requiert niveau 2'; if (!has(S, s, 'noyau')) return 'Requiert Noyau'; if (!has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (S.ents.some(e => e.s === s && e.t === 'noyau' && e.q.some(q => q.t === t))) return 'En cours'; } else if (T[t]) { if (!allowed(S.fac[s], t)) return 'Réservé à une autre faction'; if (d.at && !has(S, s, d.at)) return 'Requiert ' + T[d.at].n; if (d.req && !has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (!d.b && pop(S, s) + (T[t] && T[t].pp || 1) > CAP) return 'Maximum ' + CAP + ' unités'; if (T[t] && !d.b && t !== 'drone' && S.res && S.res[s] < (T[t].pp || 1)) return 'Réserve épuisée'; if (d.uniq && S.ents.some(e => e.s === s && (e.t === t || (e.q && e.q.some(q => q.t === t))))) return 'Un seul à la fois'; } else { if (!has(S, s, 'labo')) return 'Requiert Labo'; if (S.up[s][t]) return 'Acquis'; if (S.ents.some(e => e.s === s && e.t === 'labo' && e.q.some(q => q.t === t))) return 'En cours'; } if (S.money[s] < d.cost) return 'Lumen insuffisant'; return ''; },
   place(S, s, t, tx, ty) { const w = cmd.whyNot(S, s, t) || canPlace(S, s, t, tx, ty); if (w) return w; S.money[s] -= T[t].cost; const b = addBuilding(S, s, t, tx, ty, false); S.ev.push({ k: 'place', s, x: b.x, y: b.y }); return ''; },
   train(S, s, t) {
     const w = cmd.whyNot(S, s, t); if (w) return w; const d = def(t), at = CORE[t] ? 'noyau' : T[t] ? d.at : 'labo';
     let b = null; for (const e of S.ents) if (e.s === s && e.t === at && e.prog >= 1 && (!b || e.q.length < b.q.length)) b = e;
-    if (b.q.length >= 8) return 'File pleine'; S.money[s] -= d.cost; b.q.push({ t, l: d.time, m: d.time }); return '';
+    if (b.q.length >= 8) return 'File pleine'; S.money[s] -= d.cost; b.q.push({ t, l: d.time, m: d.time }); if (T[t] && t !== 'drone' && S.res) S.res[s] -= T[t].pp || 1; return '';
   },
-  cancel(S, s, t) { let best = null; for (const e of S.ents) if (e.s === s && T[e.t].b) { for (let i = e.q.length - 1; i >= 0; i--) if (e.q[i].t === t) { if (!best || i > best.i) best = { e, i }; break; } } if (!best) return; best.e.q.splice(best.i, 1); S.money[s] += def(t).cost; },
+  cancel(S, s, t) { let best = null; for (const e of S.ents) if (e.s === s && T[e.t].b) { for (let i = e.q.length - 1; i >= 0; i--) if (e.q[i].t === t) { if (!best || i > best.i) best = { e, i }; break; } } if (!best) return; best.e.q.splice(best.i, 1); S.money[s] += def(t).cost; if (T[t] && t !== 'drone' && S.res) S.res[s] += T[t].pp || 1; },
   order(S, s, ids, k, x, y, tid) { // k : move, amove, attack, stop, harvest
     const us = ids.map(i => S.map.get(i)).filter(u => u && u.s === s && !T[u.t].b && u.hp > 0); if (!us.length) return;
     const tg = tid && S.map.get(tid);
@@ -524,6 +525,9 @@ function step(S) {
   let budget = 14; const L = S.ents.length;
   for (let j = 0; j < L && budget; j++) { const u = S.ents[(j + S.tick * 7) % L]; if (!u.want) continue; budget--; const w = u.want, c = T[u.t].cls; u.want = null; const g = w.r ? w : (freeNear(S, w.x, w.y, c) || w); u.goal = { x: w.r ? w.x : g.x, y: w.r ? w.y : g.y, r: w.r }; u.path = findPath(S, u.x, u.y, g.x, g.y, w.r, c); u.pi = 0; if (!u.path.length) u.path = null; }
   separate(S);
+  // mort subite : quand plus aucun camp n'a de réserve, il reste 3 minutes ; ensuite le camp le plus fort (bâtiments et unités restants) l'emporte
+  if (S.res && !S.over && S.tick % 40 === 0) { const live = S.fac.map((_, i) => i).filter(i => !S.dead[i]);
+    if (live.length > 1 && live.every(i => S.res[i] < 1)) { if (!S.sd) { S.sd = t + 180; S.ev.push({ k: 'sdwarn' }); } else if (t >= S.sd) { const sc = i => S.ents.reduce((a, e) => a + (e.s === i ? e.hp : 0), 0); live.sort((a, b) => sc(b) - sc(a)); S.over = { win: live[0], t, sd: 1 }; S.ev.push({ k: 'over' }); } } }
   // morts
   if (S.ents.some(e => e.hp <= 0)) {
     for (const e of S.ents) if (e.hp <= 0) { S.map.delete(e.id); if (T[e.t].b) stamp(S, e, 0); }
@@ -710,7 +714,7 @@ function think(S, s) {
   /* offensive par vagues */
   const target = from => { let b = null, bd = 1e9; for (const id in A.seenB) { const q = A.seenB[id]; if (q.s !== A.foe) continue; const d = hyp(q.x - from.x, q.y - from.y) + (q.t === 'tourelle' ? 6 : 0); if (d < bd) { bd = d; b = q; } } if (b) return b; if (!S.vis[s][(foe.y | 0) * S.N + (foe.x | 0)] && !A.razed[A.foe]) return foe; A.razed[A.foe] = 1; const f = S.fields[rnd(S) * S.fields.length | 0]; return { x: clamp(f.x + (rnd(S) - 0.5) * 16, 2, S.N - 3), y: clamp(f.y + (rnd(S) - 0.5) * 16, 2, S.N - 3) }; };
   const pv = pool.reduce((a, u) => a + T[u.t].cost, 0), av = atk.reduce((a, u) => a + T[u.t].cost, 0);
-  const big = 1 + (S.n - 2) * BIG, need = Math.min(6500, (L.base + A.wave * L.grow) * big), full = pop(S, s) >= CAP - 5;
+  const big = 1 + (S.n - 2) * BIG, need = Math.min(6500, (L.base + A.wave * L.grow) * big), full = pop(S, s) >= CAP - 5 || (S.res && S.res[s] < 3); // plafond atteint ou réserve à sec : l'ordinateur lance tout ce qu'il a
   if (!alert && t > L.first * big && (pv >= need || full) && !(atk.length && av > A.gv * 0.6 && pv < need)) { for (const u of pool) u.g = 1; const all = pool.concat(atk); A.gv = pv + av; A.wave++; if (S.n > 2) { // réputation : si un camp domine nettement, les autres se liguent contre lui ; sinon cible au hasard comme avant
       const pw = S.fac.map(() => 0); for (const e of S.ents) if (e.hp > 0) pw[e.s] += T[e.t].cost || 0; let top = -1; for (let i = 0; i < S.n; i++) if (!S.dead[i] && (top < 0 || pw[i] > pw[top])) top = i;
       const rest = pw.filter((_, i) => i !== top && !S.dead[i]), avg = rest.reduce((x, y) => x + y, 0) / Math.max(1, rest.length);
@@ -725,5 +729,5 @@ function think(S, s) {
   if (cmd.empReady(S, s) && A.l !== 'facile') for (const e of S.ents) if (e.s !== s && sees(S, s, e) && (T[e.t].w)) { let k = 0; for (const f of S.ents) if (f.s !== s && T[f.t].w && hyp(f.x - e.x, f.y - e.y) < 4) k += T[f.t].cost; if (k >= 1100 && mine.some(u => hyp(u.x - e.x, u.y - e.y) < 9)) { cmd.empFire(S, s, e.x, e.y); break; } }
 }
 
-root.Sim = { CORE, ULT, SIZE, def, T, BUILD, RESEARCH, FACTIONS, LEVELS, CAP, DT, create, step, save, load, cmd, canPlace, pop, has, sees, hyp, clamp, pass };
+root.Sim = { RES, CORE, ULT, SIZE, def, T, BUILD, RESEARCH, FACTIONS, LEVELS, CAP, DT, create, step, save, load, cmd, canPlace, pop, has, sees, hyp, clamp, pass };
 })(typeof window !== 'undefined' ? window : globalThis);
