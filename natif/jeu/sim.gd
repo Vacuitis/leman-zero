@@ -125,6 +125,7 @@ var ai: Array = []
 var res: Array = []
 var tide_at := 0.0
 var sd := 0.0
+var ech := 1.0                       # taille de carte choisie : 1 normale, 1.3 grande, 1.6 immense
 var gu = null
 var start: Array = []
 var fields: Array = []
@@ -333,7 +334,7 @@ func gen_map() -> void:
 			if seul: ter[j] = 0
 	# lieux gardés : une grotte, un hangar... à prendre avec le commando
 	pois = []
-	var np := 2 if n == 2 else 3
+	var np := (2 if n == 2 else 3) + (1 if ech > 1.15 else 0) + (1 if ech > 1.45 else 0)
 	var te := 0
 	while pois.size() < np and te < 600:
 		te += 1
@@ -363,7 +364,7 @@ func gen_map() -> void:
 	fields = f2
 
 # ---------- sauvegarde ----------
-const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel"]
+const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech"]
 var graine := 1
 
 # Tout l'état de la partie, en un bloc d'octets à écrire dans un fichier.
@@ -377,7 +378,8 @@ static func charge(octets: PackedByteArray) -> Sim:
 	var d = bytes_to_var(octets)
 	if not (d is Dictionary) or d.get("version", 0) != 2: return null
 	var S := Sim.new()
-	for k in A_GARDER: S.set(k, d[k])
+	for k in A_GARDER:
+		if d.has(k): S.set(k, d[k])
 	S.rng.seed = S.graine
 	S.rng.state = d.rng
 	S.map = {}
@@ -398,7 +400,8 @@ static func create(o: Dictionary) -> Sim:
 	S.n = o.get("n", 2)
 	S.graine = o.get("seed", 1)
 	S.rng.seed = S.graine
-	S.N = o.get("N", SIZE[S.n])
+	S.ech = o.get("ech", 1.0)
+	S.N = o.get("N", int(round(SIZE[S.n] * S.ech / 2.0)) * 2)
 	S.lvl = o.get("lvl", "normal")
 	S.fac = o.get("fac", FACTIONS.keys().slice(0, S.n))
 	for s in S.n:
@@ -414,7 +417,7 @@ static func create(o: Dictionary) -> Sim:
 		S.sab_fait.append(0)
 		S.resp.append(0.0)
 		S.cap_t.append(20.0)
-		S.res.append(130 if S.n == 2 else RES + (S.n - 2) * 50)
+		S.res.append(int((130 if S.n == 2 else RES + (S.n - 2) * 50) * S.ech * S.ech))
 	S.auto = o.get("auto", [])
 	if S.auto.is_empty():
 		for s in S.n: S.auto.append(S.lvl if s > 0 else "")
@@ -1430,7 +1433,7 @@ func step() -> void:
 		var vide := true
 		for i in live:
 			if res[i] >= 1: vide = false
-		if live.size() > 1 and (t > 3000 or vide):
+		if live.size() > 1 and (t > 3000 * ech * ech or vide):
 			if sd == 0:
 				sd = t + 180
 				ev.append({"k": "sdwarn"})

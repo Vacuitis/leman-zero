@@ -82,7 +82,7 @@ func _ready() -> void:
 			S = Sim.charge(v.sim)
 			if S != null: garde = v
 	if S == null:
-		S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", [])})
+		S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", []), "ech": o.get("ech", 1.0)})
 	if OS.get_environment("LZ_TOUT") != "":
 		var tout := PackedByteArray()
 		tout.resize(S.N * S.N)

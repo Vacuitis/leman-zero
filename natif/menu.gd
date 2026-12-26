@@ -6,6 +6,9 @@ const NIV := ["facile", "normal", "difficile"]
 var fac := 0
 var niv := 1
 var enn := 1
+var carte := 0
+var b_carte: Array = []
+const ECH := [1.0, 1.3, 1.6]
 var b_fac: Array = []
 var b_niv: Array = []
 var b_enn: Array = []
@@ -46,7 +49,7 @@ func _ligne(parent: Control, titre: String) -> HBoxContainer:
 	return h
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if OS.get_environment("LZ_SHOT") != "" and OS.get_environment("LZ_MENU") == "":
 		if OS.get_environment("LZ_CHARGE") != "":
 			var p := Partie.new()
@@ -59,17 +62,17 @@ func _ready() -> void:
 		return
 	var fond := ColorRect.new()
 	fond.color = Color(0.02, 0.025, 0.06)
-	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(fond)
 	var c := VBoxContainer.new()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
-	c.add_theme_constant_override("separation", 10)
+	c.add_theme_constant_override("separation", 7)
 	add_child(c)
 	var t := Label.new()
 	t.text = "LÉMAN ZÉRO"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 72)
+	t.add_theme_font_size_override("font_size", 54)
 	t.add_theme_color_override("font_color", Color(0.2, 0.95, 1.0))
 	c.add_child(t)
 	var h := _ligne(c, "Ta faction")
@@ -92,11 +95,18 @@ func _ready() -> void:
 		b_niv.append(b)
 	h = _ligne(c, "Ennemis")
 	for i in 3:
-		var b := _bouton(["1 (duel, 10 à 20 min)", "2", "3 (grande carte)"][i], func() -> void:
+		var b := _bouton(["1 (duel)", "2", "3 (grande carte)"][i], func() -> void:
 			enn = i + 1
 			_maj(), Vector2(210, 60), Color(0.2, 0.9, 1.0))
 		h.add_child(b)
 		b_enn.append(b)
+	h = _ligne(c, "Carte")
+	for i in 3:
+		var b := _bouton(["Normale", "Grande", "Immense"][i], func() -> void:
+			carte = i
+			_maj(), Vector2(210, 60), Color(0.2, 0.9, 1.0))
+		h.add_child(b)
+		b_carte.append(b)
 	if FileAccess.file_exists(Partie.SAUVEGARDE):
 		var rep := _bouton("REPRENDRE LA PARTIE EN COURS", func() -> void:
 			var p := Partie.new()
@@ -128,15 +138,21 @@ func _ready() -> void:
 	c.add_child(cr)
 	Sim.prepare()
 	_maj()
+	if OS.get_environment("LZ_MENU") != "":
+		for i in 90: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("LZ_SHOT"))
+		get_tree().quit()
 
 func _maj() -> void:
 	for i in 4: (b_fac[i] as Button).set_pressed_no_signal(i == fac)
 	for i in 3: (b_niv[i] as Button).set_pressed_no_signal(i == niv)
 	for i in 3: (b_enn[i] as Button).set_pressed_no_signal(i == enn - 1)
+	for i in 3: (b_carte[i] as Button).set_pressed_no_signal(i == carte)
 	bonus.text = "%s. Commando : %s." % [Sim.FACTIONS[FACS[fac]].bonus, {"crazy": "leurre bruyant", "priest": "invisibilité", "tough": "blindage", "yakuza": "sprint"}[FACS[fac]]]
 
 func _lance(camps: Array, lvl: String, graine: int) -> void:
 	var p := Partie.new()
-	p.opts = {"fac": camps, "lvl": lvl, "seed": graine}
+	p.opts = {"fac": camps, "lvl": lvl, "seed": graine, "ech": ECH[carte]}
+	if OS.get_environment("LZ_ECH") != "": p.opts.ech = float(OS.get_environment("LZ_ECH"))
 	get_tree().root.add_child.call_deferred(p)
 	queue_free()

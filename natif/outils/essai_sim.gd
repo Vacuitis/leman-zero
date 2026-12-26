@@ -8,7 +8,7 @@ func _init() -> void:
 	for g in graines:
 		var auto: Array = []
 		for s in camps: auto.append("normal")
-		var S := Sim.create({"n": camps, "seed": 100 + g, "auto": auto})
+		var S := Sim.create({"n": camps, "seed": 100 + g, "auto": auto, "ech": float(a[3]) if a.size() > 3 else 1.0})
 		var t0 := Time.get_ticks_msec()
 		var pire := 0
 		var maxu := 0
