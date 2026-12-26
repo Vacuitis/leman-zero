@@ -204,12 +204,21 @@ if (window.LZA) {
   const dim = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
   const team = (tc, re, extra) => (nm, hex) => extra && extra[nm] !== undefined ? extra[nm] : nm === 'Main_Dark' && re.test('Main') ? dim(tc, .55) : re.test(nm) || re.test(hex) ? tc : /^(Eye|Material)$/.test(nm) ? [K.red, 2.6] : null;
   // couleurs d'origine des modèles ; la faction n'apparaît qu'en touches (bandes, tourelle, voyants)
+  // moto (Kenney, CC0) et son pilote assis, aux couleurs de la faction
+  const RP = { crazy: n => /^Red/.test(n) ? [0, 1.6] : n === 'Black' ? 0x3a3446 : null, tough: n => n === 'Red_Dark' ? [0, 1] : n === 'Hair' ? K.dark : null, priest: n => n === 'Visor' ? [K.cyan, 3] : n === 'Swat' ? 0x5868a8 : n === 'Skin' ? K.light : 0x3a4470, yakuza: n => n === 'Tie' ? [0, 2.2] : n === 'Hair' ? 0x0e0c12 : n === 'Suit' ? 0x2c3444 : null };
+  const ride = (tc, fac, flame) => { fac = RP[fac] ? fac : flame ? 'crazy' : 'yakuza';
+    const m = new Mesher().raw('bike', (nm, hex) => { const c = new THREE.Color(hex); return c.g > c.r * 1.4 ? [tc, 1.25] : c.r > c.g * 1.6 ? [K.red, 3] : null; }, BK[0])
+      .raw('r_' + fac, n => { const r = RP[fac](n); return Array.isArray(r) && r[0] === 0 ? [tc, r[1]] : r; }, BK[1], BK[2], BK[3], 0)
+      .box(.03, .07, .09, K.win, .56, .47, 0, null, 3.2);
+    if (flame) m.cyl(.03, .04, .3, 6, K.steel, .34, .5, .13, [0, 0, -H]).cyl(.03, .04, .3, 6, K.steel, .34, .5, -.13, [0, 0, -H]).cyl(0, .045, .14, 6, K.warn, .56, .5, .13, [0, 0, -H], 3).cyl(0, .045, .14, 6, K.warn, .56, .5, -.13, [0, 0, -H], 3).cyl(.05, 0, .2, 6, K.warn, -.72, .2, .12, [0, 0, -H], 3);
+    return m; };
+  const BK = [1.25, [1.3, 1.05, 1.3], -.2, .05];
   const pro = { char: tc => new Mesher().raw('tank3', team(tc, /^Main_Light$/), .9).box(.5, .012, .1, tc, -.05, .365, .28, null, 1.8).box(.5, .012, .1, tc, -.05, .365, -.28, null, 1.8), char_t: tc => new Mesher().raw('tank3_t', team(tc, /^Main$/), .9),
     percerail: tc => new Mesher().raw(posed('walker'), team(tc, /^Main$/), .78),
     mortier: tc => new Mesher().raw('tank4', team(tc, /^Main_Light$/), .88).box(.36, .012, .3, tc, -.2, .4, 0, null, 1.8),
     tourelle: tc => new Mesher().raw('tdouble', team(tc, /^Orange$/, { Orange: [tc, 1.8] }), .96), tourelle_t: tc => new Mesher().raw('tdouble_t', null, .96).box(.2, .03, .26, tc, -.08, .5, 0, null, 1.6),
     frelon: tc => new Mesher().raw('flyer', team(tc, /^(Main|Material\.001)$/), .78, 0, -.2, 0),
-    drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84) };
+    drone: tc => new Mesher().raw('rover2', team(tc, /#646464/), .84), moto: (tc, lv, fac) => ride(tc, fac, 0), flammeuse: (tc, lv, fac) => ride(tc, fac, 1) };
   // bâtiments : modules de base spatiale arrondis, habillés aux couleurs de la faction
   const skin = (tc, glass) => (nm, hex) => hex === '#acacac' ? 0x77719c : hex === '#747474' ? (glass ? [glass, 1.5] : 0x2c2940) : hex === '#646464' ? [tc, 1.7] : hex === '#f4f4f4' ? [0x2f6fe0, 1.3] : hex === '#343434' ? [K.win, 2.2] : null;
   // Noyau propre à chaque faction : garage (Crazy), temple à flèches (Priests), salle en briques (Tough), tour en bois à étages (Yakuzas)
