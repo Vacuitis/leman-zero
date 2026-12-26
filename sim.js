@@ -186,7 +186,7 @@ function create(o) {
   const S = { v: 3, n, seed: o.seed | 0, rs: o.seed | 0, N: o.N || SIZE[n], t: 0, tick: 0, nid: 1, ents: [], proj: [], over: null, dead: fill(0),
     fac: o.fac || Object.keys(FACTIONS).slice(0, n), lvl, auto: o.auto || sides.map(s => s ? lvl : null),
     money: fill(1300), inc: fill(1), up: sides.map(() => ({})), emp: fill(0), lv: fill(1), ult: fill(0), strikes: [], st: sides.map(() => ({ kill: 0, lost: 0, lum: 0, made: 0, razed: 0 })), ai: fill(null) };
-  genMap(S); init(S);
+  genMap(S); init(S); S.tide = Math.round((n > 2 ? 400 : 230) + rnd(S) * 80); // la marée de lumen arrive une fois par partie
   S.auto.forEach((l, s) => { if (l) { S.ai[s] = { l, next: s * 0.13, wave: 0, seen: {}, seenB: {}, gv: 0, razed: {} }; S.inc[s] = LEVELS[l].inc; } S.inc[s] *= FACTIONS[S.fac[s]].eco || 1; });
   for (const s of sides) {
     const p = S.start[s], b = addBuilding(S, s, 'noyau', p.x - 1, p.y - 1, true);
@@ -480,9 +480,24 @@ const cmd = {
 };
 
 /* ---------- un pas de simulation ---------- */
+// Marée de lumen : par anneaux autour du centre de la carte, le rivage avance d'une case ou recule d'une case.
+// La règle est symétrique, donc équitable ; si elle coupait une base du reste par voie de terre, seule la décrue est gardée.
+function tide(S) {
+  const N = S.N, c = (N - 1) / 2; let old = S.ter; const ter = old.slice(), nb = (i, v) => { const x = i % N, y = i / N | 0; return (x > 0 && old[i - 1] === v) || (x < N - 1 && old[i + 1] === v) || (y > 0 && old[i - N] === v) || (y < N - 1 && old[i + N] === v); };
+  const keep = i => { const x = i % N + .5, y = (i / N | 0) + .5; return S.start.some(p => hyp(p.x - x, p.y - y) < 10) || S.fields.some(f => hyp(f.x - x, f.y - y) < 5); }, flood = [];
+  for (let pass = 0; pass < 3; pass++, old = ter.slice()) for (let i = 0; i < N * N; i++) { const band = Math.floor(hyp(i % N - c, (i / N | 0) - c) / 7) & 1;
+    if (band === 0 && old[i] === 0 && !S.occ[i] && !S.cr[i] && nb(i, 2) && !keep(i)) { ter[i] = 2; flood.push(i); } else if (band === 1 && old[i] === 2 && nb(i, 0)) ter[i] = 0; }
+  const ok = () => { const seen = new Uint8Array(N * N), q = [(S.start[0].y | 0) * N + (S.start[0].x | 0)]; seen[q[0]] = 1; while (q.length) { const i = q.pop(), x = i % N; for (const j of [x > 0 ? i - 1 : -1, x < N - 1 ? i + 1 : -1, i - N, i + N]) if (j >= 0 && j < N * N && !seen[j] && (ter[j] === 0 || S.occ[j])) { seen[j] = 1; q.push(j); } } return S.start.every(p => seen[(p.y | 0) * N + (p.x | 0)]); };
+  if (!ok()) for (const i of flood) ter[i] = 0;
+  S.ter = ter;
+  for (const u of S.ents) if (!T[u.t].b && T[u.t].cls === 'g' && ter[(u.y | 0) * N + (u.x | 0)] === 2) { const p = freeNear(S, u.x, u.y, 'g'); if (p) { u.x = p.x; u.y = p.y; } }
+  for (const u of S.ents) if (u.path) { if (u.goal) u.want = { ...u.goal }; u.path = null; }
+  S.ev.push({ k: 'tide' });
+}
 function step(S) {
   S.tick++; S.t += DT; const N = S.N, t = S.t;
   if (S.ev.length > 600) S.ev.splice(0, 300);
+  if (S.tide > 0) { if (S.tick === Math.round((S.tide - 25) / DT)) S.ev.push({ k: 'tidewarn' }); if (t >= S.tide) { S.tide = -1; tide(S); } }
   // cases de voisinage
   const W = S.cw = Math.ceil(N / 4); if (!S.cells || S.cells.length !== W * W) S.cells = Array.from({ length: W * W }, () => []); for (const c of S.cells) c.length = 0;
   for (const e of S.ents) S.cells[clamp(e.y / 4 | 0, 0, W - 1) * W + clamp(e.x / 4 | 0, 0, W - 1)].push(e);

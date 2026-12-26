@@ -72,6 +72,8 @@ function drain() {
     if (e.k === 'shot') { if (near) snd(e.w); }
     else if (e.k === 'die') { if (near) snd(e.b ? 'bigboom' : 'boom'); if (e.b && e.s === ME) { alertMsg('Bâtiment perdu : ' + T[e.t].n, e.x, e.y); V.ping(e.x, e.y, '#ff5a4f', now); } }
     else if (e.k === 'hit') { if (e.s === ME && (e.b || S.map.get(e.id)?.t === 'drone') && S.t - lastAttack > 12 && !S.strikes.length) { lastAttack = S.t; alertMsg(e.b ? 'Ta base est attaquée' : 'Tes drones sont attaqués', e.x, e.y); V.ping(e.x, e.y, '#ff5a4f', now); snd('alert'); } }
+    else if (e.k === 'tidewarn') { snd('alert'); toast('La marée de lumen monte : le rivage va changer dans 25 secondes !'); }
+    else if (e.k === 'tide') { const c = { ...V.cam }; V.load(S, ME); Object.assign(V.cam, c); snd('alert'); toast('La marée a redessiné le rivage.'); }
     else if (e.k === 'pact') { if (e.v === ME && Math.abs(S.t - (window._pact ?? -999)) > 90) { window._pact = S.t; snd('alert'); toast('Tu domines : les autres factions se liguent contre toi !'); } }
     else if (e.k === 'built') { if (e.s === ME) { snd('ok'); toast((e.cap ? 'Bâtiment piraté : ' : 'Construction terminée : ') + T[e.t].n); } }
     else if (e.k === 'ready') { if (e.s === ME) snd('ui'); }
