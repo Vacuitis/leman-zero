@@ -81,11 +81,11 @@ func _ambiance() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.50, 0.54, 0.70)
-	env.ambient_light_energy = 1.75
+	env.ambient_light_color = Color(0.56, 0.60, 0.74)
+	env.ambient_light_energy = 2.3
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.5
+	env.tonemap_exposure = 1.65
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
 	env.glow_intensity = 0.85
@@ -108,7 +108,7 @@ func _ambiance() -> void:
 	soleil = DirectionalLight3D.new()
 	soleil.rotation_degrees = Vector3(-50, 140, 0)
 	soleil.light_color = Color(0.66, 0.76, 1.0)
-	soleil.light_energy = 2.4
+	soleil.light_energy = 2.8
 	soleil.shadow_enabled = true
 	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	soleil.directional_shadow_max_distance = 120.0

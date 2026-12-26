@@ -80,7 +80,7 @@ func _ready() -> void:
 	cam = CamRTS.new()
 	cam.visite = false
 	cam.limite = S.N * E / 2.0
-	cam.dist = 34.0
+	cam.dist = 27.0
 	cam.lacet = 0.0
 	cam.tangage = 0.92
 	add_child(cam)
@@ -242,7 +242,9 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		noyau.position = Vector3(-a.get_center().x * e, -a.position.y * e - 3.2 * e, -a.get_center().z * e)
 		_sans_collision(noyau)
 		corps.add_child(noyau)
-		lampe(corps, Vector3(0, 2.5, 0), Monde.CYAN, 11.0, 3.5)
+		lampe(corps, Vector3(0, 2.5, 0), Monde.CYAN, 14.0, 4.5)
+		lampe(corps, Vector3(0, 6.0, 0), col, 13.0, 2.5)
+		for k in 4: mat_lumineux(corps, Vector3(cos(k * PI / 2 + PI / 4), 0, sin(k * PI / 2 + PI / 4)) * L * 0.66 + Vector3(0, 0.15, 0), col, 4.6)
 		var mf: StandardMaterial3D = mat_neon(col, 2.0).duplicate()
 		mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -256,7 +258,9 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		_conteneur(corps, "prop_container4bare1", L * 0.7, Vector3(0, 0.15 + tz.y, 0), PI / 2)
 		f.neons.append(boite(corps, Vector3(L * 0.8, 0.08, 0.08), Vector3(0, tz.y + 0.2, 1.52), neon, false))
 		f.neons.append(enseigne(corps, "CASERNE", Vector3(0, tz.y * 2 + 0.9, 0), col, 90))
-		lampe(corps, Vector3(0, 2.2, 2.4), col, 7.0, 1.6)
+		lampe(corps, Vector3(0, 2.6, 2.4), col, 9.0, 2.6)
+		mat_lumineux(corps, Vector3(-L * 0.44, 0.15, L * 0.44), col)
+		mat_lumineux(corps, Vector3(L * 0.44, 0.15, L * 0.44), col)
 		f.haut = tz.y * 2 + 1.6
 	elif t == "usine":
 		var tz := _conteneur(corps, "prop_container4topbottom", L * 0.9, Vector3(-1.4, 0.15, 0), PI / 2)
@@ -268,7 +272,12 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		f.neons.append(boite(corps, Vector3(0.08, 0.08, L * 0.8), Vector3(2.75, 1.4, 0), neon, false))
 		f.neons.append(boite(corps, Vector3(0.08, 0.08, L * 0.8), Vector3(-2.75, 1.4, 0), neon, false))
 		f.neons.append(enseigne(corps, "USINE", Vector3(0.8, tz.y * 2 + 1.0, -0.6), col, 110))
-		lampe(corps, Vector3(0, 3.0, 3.2), col, 8.0, 1.8)
+		lampe(corps, Vector3(0, 3.2, 3.2), col, 11.0, 3.0)
+		mat_lumineux(corps, Vector3(-L * 0.46, 0.15, L * 0.46), col, 4.2)
+		mat_lumineux(corps, Vector3(L * 0.46, 0.15, L * 0.46), col, 4.2)
+		mat_lumineux(corps, Vector3(L * 0.46, 0.15, -L * 0.46), col, 4.2)
+		fumee(corps, Vector3(-1.6, tz.y + 3.8, 1.7), Color(0.75, 0.7, 0.85))
+		fumee(corps, Vector3(-0.5, tz.y + 3.8, 1.7), Color(0.75, 0.7, 0.85))
 		f.haut = tz.y * 2 + 2.6
 	elif t == "raffinerie":
 		var cy := mat_neon(Monde.CYAN, 3.5)
@@ -283,7 +292,10 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		var tuyau := cyl(corps, 0.14, 3.6, Vector3(-0.2, 1.3, 0.2), metal)
 		tuyau.rotation.z = PI / 2
 		f.neons.append(enseigne(corps, "LUMEN", Vector3(0, 5.0, -1.0), Monde.CYAN, 90))
-		lampe(corps, Vector3(0, 2.4, 1.0), Monde.CYAN, 8.0, 1.8)
+		lampe(corps, Vector3(0, 2.6, 1.6), Monde.CYAN, 11.0, 3.0)
+		mat_lumineux(corps, Vector3(-L * 0.45, 0.15, L * 0.45), Monde.CYAN)
+		mat_lumineux(corps, Vector3(L * 0.45, 0.15, L * 0.45), col)
+		fumee(corps, Vector3(0, 4.4, -0.7), Color(0.4, 0.9, 1.0), 1.5)
 		f.haut = 5.4
 	elif t == "tourelle":
 		cyl(corps, 0.62, 1.0, Vector3(0, 0.6, 0), metal, 0.48)
@@ -301,6 +313,69 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		f.tour = tete
 		f.haut = 2.6
 	return f
+
+var _tex_rond: GradientTexture2D
+func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8) -> void:
+	if _tex_rond == null:
+		_tex_rond = GradientTexture2D.new()
+		var g0 := Gradient.new()
+		g0.set_color(0, Color(1, 1, 1, 1))
+		g0.set_color(1, Color(1, 1, 1, 0))
+		_tex_rond.gradient = g0
+		_tex_rond.fill = GradientTexture2D.FILL_RADIAL
+		_tex_rond.fill_from = Vector2(0.5, 0.5)
+		_tex_rond.fill_to = Vector2(1.0, 0.5)
+		_tex_rond.width = 64
+		_tex_rond.height = 64
+	var g := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.3
+	pm.direction = Vector3(0.25, 1, 0.1)
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 1.6
+	pm.gravity = Vector3(0.4, 0.25, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	var cs := Curve.new()
+	cs.add_point(Vector2(0, 0.25))
+	cs.add_point(Vector2(1, 1.0))
+	var ct := CurveTexture.new()
+	ct.curve = cs
+	pm.scale_curve = ct
+	var gr := Gradient.new()
+	gr.set_color(0, Color(col.r, col.g, col.b, 0.0))
+	gr.add_point(0.15, Color(col.r, col.g, col.b, 0.25))
+	gr.set_color(2, Color(col.r, col.g, col.b, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = gr
+	pm.color_ramp = gt
+	g.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(taille, taille)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _tex_rond
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material = m
+	g.draw_pass_1 = q
+	g.amount = 14
+	g.lifetime = 4.0
+	g.preprocess = 4.0
+	g.position = p
+	g.visibility_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 14, 12))
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(g)
+
+# Mât d'éclairage : un tube de néon vertical et sa lumière, pour que la base brille dans la nuit.
+func mat_lumineux(parent: Node3D, p: Vector3, col: Color, haut := 3.4) -> void:
+	cyl(parent, 0.06, haut, p + Vector3(0, haut / 2, 0), mat_metal(Color(0.08, 0.08, 0.1)), -1.0, false)
+	cyl(parent, 0.09, haut * 0.45, p + Vector3(0, haut * 0.75, 0), mat_neon(col, 5.0), -1.0, false)
 
 func _nomme(n: Node, bout: String) -> Node3D:
 	if String(n.name).ends_with(bout) and n is Node3D: return n
