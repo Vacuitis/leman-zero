@@ -99,7 +99,7 @@ function selbar() {
   el.hidden = false; const own = L[0].s === ME, e = L[0], d = T[e.t]; let h;
   if (!own) h = `<b>${d.n} · ${facName(e.s)}</b>`;
   else if (d.b) h = `<b>${d.n}</b>` + (e.prog >= 1 ? `<button data-a="rep" aria-pressed="${!!e.rep}">Réparer</button>` : '') + `<button data-a="sell">Vendre</button>`;
-  else { const c = {}; for (const u of L) c[u.t] = (c[u.t] || 0) + 1; const k = Object.keys(c); h = `<b>${k.length === 1 ? c[k[0]] + ' ' + T[k[0]].n : L.length + ' unités'}</b><button data-a="stop">Stop</button>` + (L.some(u => T[u.t].w) ? `<button data-a="ret" aria-pressed="${ui.retreat}">Repli</button>` : ''); }
+  else { const c = {}; for (const u of L) c[u.t] = (c[u.t] || 0) + 1; const k = Object.keys(c); h = `<b>${k.length === 1 ? c[k[0]] + ' ' + T[k[0]].n : L.length + ' unités'}</b><button data-a="stop">Stop</button>` + (L.some(u => T[u.t].w) ? `<button data-a="ret" aria-pressed="${ui.retreat}">Repli</button>` : '') + `<button data-a="scrap" aria-pressed="${!!ui.scrap}">Démanteler</button>`; }
   el.innerHTML = h + '<button data-a="x" aria-label="Désélectionner">✕</button>';
 }
 let sellArm = 0;
@@ -107,6 +107,7 @@ $('selbar').onclick = ev => {
   const a = ev.target.dataset.a; if (!a) return; snd('ui'); const L = mine();
   if (a === 'x') ui.sel.clear();
   else if (a === 'stop') Z.cmd.order(S, ME, L.map(e => e.id), 'stop');
+  else if (a === 'scrap') { if (!ui.scrap) { ui.scrap = true; setTimeout(() => { if (ui.scrap) { ui.scrap = false; selbar(); } }, 3000); toast('Démanteler ' + L.length + ' unité' + (L.length > 1 ? 's' : '') + ' pour ' + L.reduce((x, e) => x + Math.round(T[e.t].cost * .5 * e.hp / e.mhp), 0) + ' lumen ? Touche encore pour confirmer.'); } else { ui.scrap = false; const v = Z.cmd.scrap(S, ME, L.map(e => e.id)); ui.sel.clear(); toast('Unités démantelées : +' + v + ' lumen'); } }
   else if (a === 'ret') { ui.retreat = !ui.retreat; if (ui.retreat) toast('Repli : le prochain déplacement ignore les ennemis'); }
   else if (a === 'rep') Z.cmd.repair(S, ME, L[0].id);
   else if (a === 'sell') { if (now < sellArm) { Z.cmd.sell(S, ME, L[0].id); ui.sel.clear(); } else { sellArm = now + 3; ev.target.textContent = 'Confirmer ?'; return; } }

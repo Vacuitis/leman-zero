@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const DT = 1 / 20;
-const CAP = 60; // nombre maximal d'unités par camp
+const CAP = 50; // nombre maximal d'unités par camp
 
 // Bâtiments : size = côté en cases, pw = énergie produite (+) ou consommée (-)
 const T = {
@@ -26,13 +26,13 @@ const T = {
   // élites, débloquées par le Labo
   dynamo:    { n: 'Dynamo', at: 'caserne', hp: 130, sp: 2.2, cost: 280, time: 13, sight: 8, arm: 'inf', r: 0.28, cls: 'g', w: 'volt', dmg: 20, cd: 1.1, range: 3.4, air: 1, jump: 2, req: 'labo', d: 'Porte un générateur sur le dos : son fouet lance un arc qui rebondit sur trois cibles.' },
   pirate:    { n: 'Hiérophante', at: 'caserne', hp: 70, sp: 2.0, cost: 300, time: 14, sight: 8, arm: 'inf', r: 0.26, cls: 'g', w: 'hack', dmg: 0, cd: 10, range: 5.5, air: 1, req: 'labo', d: 'Grand prêtre des machines : prend le contrôle d’un véhicule ou volant ennemi en 4 secondes.' },
-  colosse:   { n: 'Colosse', at: 'caserne', hp: 460, sp: 1.6, cost: 320, time: 15, sight: 7, arm: 'inf', r: 0.4, cls: 'g', w: 'ham', dmg: 58, cd: 1.4, range: 1.1, aoe: 1.1, req: 'labo', d: 'Géant à la masse d’acier. Chaque coup frappe tout ce qui l’entoure et fend les blindages.' },
+  colosse:   { n: 'Colosse', pp: 2, at: 'caserne', hp: 460, sp: 1.6, cost: 320, time: 15, sight: 7, arm: 'inf', r: 0.4, cls: 'g', w: 'ham', dmg: 58, cd: 1.4, range: 1.1, aoe: 1.1, req: 'labo', d: 'Géant à la masse d’acier. Chaque coup frappe tout ce qui l’entoure et fend les blindages. Occupe 2 places.' },
   lame:      { n: 'Lame fantôme', at: 'caserne', hp: 100, sp: 3.3, cost: 260, time: 12, sight: 8, arm: 'inf', r: 0.24, cls: 'g', w: 'kat', dmg: 36, cd: 0.6, range: 1.0, req: 'labo', d: 'Assassin au katana, le plus rapide à pied. Découpe l’infanterie et les récolteurs.' },
-  moto:      { n: 'Moto Ion', at: 'usine', hp: 140, sp: 4.4, cost: 190, time: 9, sight: 9, arm: 'veh', r: 0.36, cls: 'h', w: 'arc', dmg: 11, cd: 0.5, range: 3.8, air: 1, run: 1, d: 'Moto électrique à sustentation : très rapide, traverse l’eau, tire en roulant. Chasse les drones.' },
-  char:      { n: 'Mastodonte', at: 'usine', hp: 500, sp: 1.6, cost: 480, time: 16, sight: 7, arm: 'veh', r: 0.55, cls: 'g', w: 'can', dmg: 42, cd: 1.6, range: 5, tur: 1, run: 1, d: 'Char lourd. Encaisse et perce, mais ne vise pas les volants.' },
-  flammeuse: { n: 'Cracheuse', at: 'usine', hp: 175, sp: 4.2, cost: 200, time: 10, sight: 8, arm: 'veh', r: 0.36, cls: 'h', w: 'flam', dmg: 15, cd: 0.4, range: 2.6, aoe: 1.1, run: 1, d: 'Moto qui crache des flammes : brûle tout ce qui est groupé devant elle, infanterie et bâtiments en tête.' },
-  frelon:    { n: 'Frelon', at: 'usine', hp: 170, sp: 3.2, cost: 380, time: 15, sight: 9, arm: 'air', r: 0.45, cls: 'a', w: 'mis', dmg: 24, cd: 1.3, range: 4.2, air: 1, run: 1, d: 'Drone de combat volant. Ignore le relief, craint riveteurs et tourelles.' },
-  mortier:   { n: 'Mortier plasma', at: 'usine', hp: 180, sp: 1.4, cost: 450, time: 18, sight: 7, arm: 'veh', r: 0.5, cls: 'g', w: 'pla', dmg: 62, cd: 4, range: 9.5, min: 2.5, splash: 1.7, req: 'labo', d: 'Artillerie de siège à très longue portée. À escorter.' },
+  moto:      { n: 'Moto Ion', pp: 2, at: 'usine', hp: 140, sp: 4.4, cost: 190, time: 9, sight: 9, arm: 'veh', r: 0.36, cls: 'h', w: 'arc', dmg: 11, cd: 0.5, range: 3.8, air: 1, run: 1, d: 'Moto électrique à sustentation : très rapide, traverse l’eau, tire en roulant. Chasse les drones. Occupe 2 places.' },
+  char:      { n: 'Mastodonte', pp: 3, at: 'usine', hp: 500, sp: 1.6, cost: 480, time: 16, sight: 7, arm: 'veh', r: 0.55, cls: 'g', w: 'can', dmg: 42, cd: 1.6, range: 5, tur: 1, run: 1, d: 'Char lourd. Encaisse et perce, mais ne vise pas les volants. Occupe 3 places.' },
+  flammeuse: { n: 'Cracheuse', pp: 2, at: 'usine', hp: 175, sp: 4.2, cost: 200, time: 10, sight: 8, arm: 'veh', r: 0.36, cls: 'h', w: 'flam', dmg: 15, cd: 0.4, range: 2.6, aoe: 1.1, run: 1, d: 'Moto qui crache des flammes : brûle tout ce qui est groupé devant elle, infanterie et bâtiments en tête. Occupe 2 places.' },
+  frelon:    { n: 'Frelon', pp: 2, at: 'usine', hp: 170, sp: 3.2, cost: 380, time: 15, sight: 9, arm: 'air', r: 0.45, cls: 'a', w: 'mis', dmg: 24, cd: 1.3, range: 4.2, air: 1, run: 1, d: 'Drone de combat volant. Ignore le relief, craint riveteurs et tourelles. Occupe 2 places.' },
+  mortier:   { n: 'Mortier plasma', pp: 3, at: 'usine', hp: 180, sp: 1.4, cost: 450, time: 18, sight: 7, arm: 'veh', r: 0.5, cls: 'g', w: 'pla', dmg: 62, cd: 4, range: 9.5, min: 2.5, splash: 1.7, req: 'labo', d: 'Artillerie de siège à très longue portée. À escorter. Occupe 3 places.' },
 };
 for (const k in T) { T[k].k = k; if (T[k].b) T[k].hp = Math.round(T[k].hp * 1.45); }
 const BUILD = ['reacteur', 'raffinerie', 'caserne', 'usine', 'tourelle', 'labo', 'noyau'];
@@ -421,7 +421,7 @@ function harvest(S, u) {
 /* ---------- commandes, communes au joueur et à l'ordinateur ---------- */
 const def = t => T[t] || RESEARCH[t] || CORE[t];
 const has = (S, s, t) => S.ents.some(e => e.s === s && e.t === t && e.prog >= 1);
-const pop = (S, s) => { let n = 0; for (const e of S.ents) if (e.s === s) { if (!T[e.t].b) n++; else for (const q of e.q) if (T[q.t]) n++; } return n; };
+const pop = (S, s) => { let n = 0; for (const e of S.ents) if (e.s === s) { if (!T[e.t].b) n += T[e.t].pp || 1; else for (const q of e.q) if (T[q.t]) n += T[q.t].pp || 1; } return n; };
 function canPlace(S, s, t, tx, ty, margin) {
   const d = T[t], N = S.N, z = d.size;
   if (tx < 1 || ty < 1 || tx + z > N - 1 || ty + z > N - 1) return 'Hors de la carte';
@@ -435,7 +435,7 @@ function canPlace(S, s, t, tx, ty, margin) {
   return ok || !any ? '' : 'Trop loin de la base';
 }
 const cmd = {
-  whyNot(S, s, t) { const d = def(t); if (CORE[t]) { const l = t === 'noyau2' ? 2 : 3; if (S.lv[s] >= l) return 'Acquis'; if (S.lv[s] < l - 1) return 'Requiert niveau 2'; if (!has(S, s, 'noyau')) return 'Requiert Noyau'; if (!has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (S.ents.some(e => e.s === s && e.t === 'noyau' && e.q.some(q => q.t === t))) return 'En cours'; } else if (T[t]) { if (!allowed(S.fac[s], t)) return 'Réservé à une autre faction'; if (d.at && !has(S, s, d.at)) return 'Requiert ' + T[d.at].n; if (d.req && !has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (!d.b && pop(S, s) >= CAP) return 'Maximum ' + CAP + ' unités'; if (d.uniq && S.ents.some(e => e.s === s && (e.t === t || (e.q && e.q.some(q => q.t === t))))) return 'Un seul à la fois'; } else { if (!has(S, s, 'labo')) return 'Requiert Labo'; if (S.up[s][t]) return 'Acquis'; if (S.ents.some(e => e.s === s && e.t === 'labo' && e.q.some(q => q.t === t))) return 'En cours'; } if (S.money[s] < d.cost) return 'Lumen insuffisant'; return ''; },
+  whyNot(S, s, t) { const d = def(t); if (CORE[t]) { const l = t === 'noyau2' ? 2 : 3; if (S.lv[s] >= l) return 'Acquis'; if (S.lv[s] < l - 1) return 'Requiert niveau 2'; if (!has(S, s, 'noyau')) return 'Requiert Noyau'; if (!has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (S.ents.some(e => e.s === s && e.t === 'noyau' && e.q.some(q => q.t === t))) return 'En cours'; } else if (T[t]) { if (!allowed(S.fac[s], t)) return 'Réservé à une autre faction'; if (d.at && !has(S, s, d.at)) return 'Requiert ' + T[d.at].n; if (d.req && !has(S, s, d.req)) return 'Requiert ' + T[d.req].n; if (!d.b && pop(S, s) + (T[t] && T[t].pp || 1) > CAP) return 'Maximum ' + CAP + ' unités'; if (d.uniq && S.ents.some(e => e.s === s && (e.t === t || (e.q && e.q.some(q => q.t === t))))) return 'Un seul à la fois'; } else { if (!has(S, s, 'labo')) return 'Requiert Labo'; if (S.up[s][t]) return 'Acquis'; if (S.ents.some(e => e.s === s && e.t === 'labo' && e.q.some(q => q.t === t))) return 'En cours'; } if (S.money[s] < d.cost) return 'Lumen insuffisant'; return ''; },
   place(S, s, t, tx, ty) { const w = cmd.whyNot(S, s, t) || canPlace(S, s, t, tx, ty); if (w) return w; S.money[s] -= T[t].cost; const b = addBuilding(S, s, t, tx, ty, false); S.ev.push({ k: 'place', s, x: b.x, y: b.y }); return ''; },
   train(S, s, t) {
     const w = cmd.whyNot(S, s, t); if (w) return w; const d = def(t), at = CORE[t] ? 'noyau' : T[t] ? d.at : 'labo';
@@ -465,6 +465,8 @@ const cmd = {
   },
   rally(S, s, id, x, y) { const b = S.map.get(id); if (b && b.s === s) { b.rx = x; b.ry = y; } },
   repair(S, s, id) { const b = S.map.get(id); if (b && b.s === s && T[b.t].b) b.rep = !b.rep; },
+  // démanteler ses propres unités : elles disparaissent et rendent la moitié de leur prix (au prorata de leur état)
+  scrap(S, s, ids) { let v = 0; for (const id of ids) { const u = S.map.get(id); if (!u || u.s !== s || T[u.t].b || u.hp <= 0) continue; v += Math.round(T[u.t].cost * 0.5 * u.hp / u.mhp); u.hp = 0; u.scrap = 1; } S.money[s] += v; if (v) S.ev.push({ k: 'scrap', s, v }); return v; },
   sell(S, s, id) { const b = S.map.get(id); if (!b || b.s !== s || !T[b.t].b || b.sold) return; for (const q of b.q) S.money[s] += def(q.t).cost; S.money[s] += Math.round(T[b.t].cost * 0.5 * b.hp / b.mhp); b.sold = 1; b.hp = 0; S.ev.push({ k: 'sell', x: b.x, y: b.y, s }); },
   ultReady: (S, s) => S.lv[s] >= 3 && !S.ult[s] && has(S, s, 'noyau'),
   ultFire(S, s, x, y) { // visable sur tout terrain déjà exploré ; tout le monde est averti
@@ -708,7 +710,7 @@ function think(S, s) {
   /* offensive par vagues */
   const target = from => { let b = null, bd = 1e9; for (const id in A.seenB) { const q = A.seenB[id]; if (q.s !== A.foe) continue; const d = hyp(q.x - from.x, q.y - from.y) + (q.t === 'tourelle' ? 6 : 0); if (d < bd) { bd = d; b = q; } } if (b) return b; if (!S.vis[s][(foe.y | 0) * S.N + (foe.x | 0)] && !A.razed[A.foe]) return foe; A.razed[A.foe] = 1; const f = S.fields[rnd(S) * S.fields.length | 0]; return { x: clamp(f.x + (rnd(S) - 0.5) * 16, 2, S.N - 3), y: clamp(f.y + (rnd(S) - 0.5) * 16, 2, S.N - 3) }; };
   const pv = pool.reduce((a, u) => a + T[u.t].cost, 0), av = atk.reduce((a, u) => a + T[u.t].cost, 0);
-  const big = 1 + (S.n - 2) * BIG, need = Math.min(6500, (L.base + A.wave * L.grow) * big), full = mine.length > 42;
+  const big = 1 + (S.n - 2) * BIG, need = Math.min(6500, (L.base + A.wave * L.grow) * big), full = pop(S, s) >= CAP - 5;
   if (!alert && t > L.first * big && (pv >= need || full) && !(atk.length && av > A.gv * 0.6 && pv < need)) { for (const u of pool) u.g = 1; const all = pool.concat(atk); A.gv = pv + av; A.wave++; if (S.n > 2) { // réputation : si un camp domine nettement, les autres se liguent contre lui ; sinon cible au hasard comme avant
       const pw = S.fac.map(() => 0); for (const e of S.ents) if (e.hp > 0) pw[e.s] += T[e.t].cost || 0; let top = -1; for (let i = 0; i < S.n; i++) if (!S.dead[i] && (top < 0 || pw[i] > pw[top])) top = i;
       const rest = pw.filter((_, i) => i !== top && !S.dead[i]), avg = rest.reduce((x, y) => x + y, 0) / Math.max(1, rest.length);
