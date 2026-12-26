@@ -61,6 +61,7 @@ let toastT = 0, alertT = 0, alertAt = null, lastAttack = -99;
 function toast(s) { $('toast').textContent = s; $('toast').hidden = false; toastT = now + 2.6; }
 function alertMsg(s, x, y, dur) { $('alert').textContent = s; $('alert').hidden = false; alertT = now + (dur || 5); alertAt = x === undefined ? null : { x, y }; }
 let resvH = '';
+const ultName = s => (Z.FACTIONS[S.fac[s]].ult || {}).n || 'Léviathan';
 const facName = s => Z.FACTIONS[S.fac[s]].n;
 
 /* ---------- partie ---------- */
@@ -108,7 +109,7 @@ function drain() {
     else if (e.k === 'ready') { if (e.s === ME) snd('ui'); }
     else if (e.k === 'tech') { if (e.s === ME) { snd('ok'); toast(Z.RESEARCH[e.t].n + ' : recherche terminée'); } }
     else if (e.k === 'level') { if (e.s === ME) { snd('ok'); toast(e.l === 3 ? 'Noyau niveau 3 : le Léviathan est à tes ordres' : 'Noyau niveau 2'); } else if (e.l === 3) toast(facName(e.s) + ' peut appeler le Léviathan'); }
-    else if (e.k === 'ultwarn') { V.ping(e.x, e.y, '#ffffff', now); snd('siren'); if (e.s === ME) alertMsg('Léviathan en approche', e.x, e.y, 9); else alertMsg(`Alerte : frappe du Léviathan (${facName(e.s)}) dans 9 s. Touche ici pour voir où.`, e.x, e.y, 9); }
+    else if (e.k === 'ultwarn') { V.ping(e.x, e.y, '#ffffff', now); snd('siren'); if (e.s === ME) alertMsg(ultName(ME) + ' : le Léviathan approche', e.x, e.y, 9); else alertMsg(`Alerte : ${ultName(e.s)}, frappe du Léviathan (${facName(e.s)}) dans 9 s. Touche ici pour voir où.`, e.x, e.y, 9); }
     else if (e.k === 'ult') snd('ult');
     else if (e.k === 'emp') { if (near) snd('rail'); }
     else if (e.k === 'conv') { if (e.s === ME) toast('Piratage réussi : ' + T[e.t].n); else if (near) toast('Un de tes véhicules a été piraté'); }
@@ -189,7 +190,7 @@ function startAim(k) { ui.aim = aimCheck({ k, x: V.cam.x, y: V.cam.y, r: k === '
 function moveAim(p) { const g = V.pickGround(p.x, p.y); if (g) { ui.aim.x = g.x; ui.aim.y = g.y; aimCheck(ui.aim); confirmBar(); } }
 function confirmBar() {
   const m = ui.ghost || ui.aim; $('confirm').hidden = !m; selbar(); if (!m) return;
-  $('cwhy').textContent = m.ok ? (ui.ghost ? T[m.t].n : m.k === 'ult' ? 'Frappe du Léviathan' : 'Impulsion IEM') : m.why; $('cok').disabled = !m.ok; $('cok').textContent = ui.ghost ? 'Construire' : 'Tirer';
+  $('cwhy').textContent = m.ok ? (ui.ghost ? T[m.t].n : m.k === 'ult' ? ultName(ME) + ' : ' + Z.FACTIONS[S.fac[ME]].ult.d : 'Impulsion IEM') : m.why; $('cok').disabled = !m.ok; $('cok').textContent = ui.ghost ? 'Construire' : 'Tirer';
 }
 function confirmOk() {
   if (ui.ghost) { const g = ui.ghost, w = Z.cmd.place(S, ME, g.t, g.tx, g.ty); if (w) { toast(w); snd('err'); if (w !== 'Lumen insuffisant') return; } else snd('ui'); ui.ghost = null; }
@@ -249,7 +250,7 @@ function hud() {
   const p = S.pw[ME]; $('money').textContent = Math.floor(S.money[ME]); $('pw').textContent = p.p - p.c; $('power').classList.toggle('low', p.low); $('pop').textContent = Z.pop(S, ME) + '/' + Z.CAP + (S.res ? ' · ' + S.res[ME] : ''); $('clock').textContent = clock(S.t); if (S.res) { const h = S.fac.map((f, i) => i === ME ? '' : `<span class="${S.dead[i] ? 'out' : ''}"><i style="background:${V.CSS[f]}"></i>${S.res[i]}</span>`).join(''); if (h !== resvH) $('resv').innerHTML = resvH = h; }
   cards(); const has = Z.has(S, ME, 'labo');
   $('bemp').hidden = !has; if (has) { const l = S.emp[ME] - S.t; $('bemp').textContent = l > 0 ? 'IEM ' + Math.ceil(l) + ' s' : 'IEM'; $('bemp').style.opacity = l > 0 ? .5 : 1; }
-  $('bult').hidden = !Z.cmd.ultReady(S, ME);
+  $('bult').hidden = !Z.cmd.ultReady(S, ME); if ($('bult').textContent !== ultName(ME)) $('bult').textContent = ultName(ME);
   $('hint').hidden = !opt.hints; if (opt.hints) $('hint').textContent = hint();
   for (const id of [...ui.sel]) if (!S.map.get(id)) { ui.sel.delete(id); selbar(); }
   if (ui.ghost) { const g = ui.ghost, why = Z.canPlace(S, ME, g.t, g.tx, g.ty); if (why !== g.why) { g.why = why; g.ok = !why; confirmBar(); } }
@@ -327,7 +328,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 
 /* ---------- menu ---------- */
 function seg(id, key, cast) { const el = $(id), paint = () => { for (const b of el.children) b.setAttribute('aria-pressed', String(cast(b.dataset.v) === opt[key])); }; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; opt[key] = cast(b.dataset.v); store.set(OPT, JSON.stringify(opt)); paint(); }; paint(); }
-$('ofac').innerHTML = Object.entries(Z.FACTIONS).map(([k, f]) => `<button data-v="${k}" style="--c:${V.CSS[k]}">${f.n}<small>${f.style}</small><small>${f.bonus}</small></button>`).join('');
+$('ofac').innerHTML = Object.entries(Z.FACTIONS).map(([k, f]) => `<button data-v="${k}" style="--c:${V.CSS[k]}">${f.n}<small>${f.style}</small><small>${f.bonus}</small><small>Ultime : ${f.ult.n}</small></button>`).join('');
 seg('oenemies', 'n', Number); seg('olevel', 'lvl', String); seg('ofac', 'fac', String);
 $('start').onclick = () => { audio(); newGame(); };
 $('resume').onclick = () => { audio(); if (!loadSaved(store.get(KEY))) { store.del(KEY); $('resume').hidden = true; } };

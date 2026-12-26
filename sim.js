@@ -66,6 +66,14 @@ const FACTIONS = {
   tough:  { n: 'The Tough', c: 'Orange', sp: 1, hp: 1.1, bonus: 'Unités 10 % plus résistantes', style: 'Baraqués aux tatouages de métal, qui règlent tout à la batte.', troops: ['cogneur', 'percerail', 'colosse'], moto: 'moto' },
   yakuza: { n: 'The Yakuzas', c: 'Rouge', sp: 1, hp: 1, eco: 1.08, bonus: 'Récolte de lumen +8 %', style: 'Clan tatoué : pistoleros en costume et assassins au katana.', troops: ['kobun', 'percerail', 'lame'], moto: 'moto' },
 };
+// Ultime propre à chaque faction : même vaisseau et même alerte, mais un profil de frappe différent
+const ULTF = {
+  crazy:  { n: 'Tempête de feu', d: 'Frappe puis incendie : la zone brûle encore 8 secondes.', dmg: 2100, burn: 8 },
+  priest: { n: 'Jugement', d: 'Frappe, puis tout ce qui survit autour est paralysé 12 secondes.', dmg: 2300, stun: 12 },
+  tough:  { n: 'Marteau', d: 'Brise-murs : dégâts accrus aux bâtiments, le Noyau encaisse moins bien.', dmg: 2600, bld: 1.25, unit: 0.7, core: 0.65 },
+  yakuza: { n: 'Pluie de lames', d: 'Fauche les armées : dégâts accrus aux unités, moindres aux bâtiments.', dmg: 2600, bld: 0.8, unit: 1.7 },
+};
+for (const k in FACTIONS) FACTIONS[k].ult = ULTF[k];
 for (const k in FACTIONS) FACTIONS[k].veh = ['drone', FACTIONS[k].moto, 'char', 'frelon', 'mortier'];
 const allowed = (f, t) => T[t].b || t === 'explo' || FACTIONS[f].troops.includes(t) || FACTIONS[f].veh.includes(t);
 const SIZE = { 2: 72, 3: 90, 4: 104 }; // côté de la carte selon le nombre de factions
@@ -512,8 +520,12 @@ function step(S) {
   // frappes ultimes : dégâts étalés sur quelques secondes, le Noyau n'en subit que 40 %
   for (let i = S.strikes.length - 1; i >= 0; i--) {
     const k = S.strikes[i]; if (t < k.at) continue; if (!k.go) { k.go = 1; S.ev.push({ k: 'ult', s: k.s, x: k.x, y: k.y }); }
-    if (S.tick % 5 === 0) for (const e of S.ents) if (e.s !== k.s) { const q = dist(k, e); if (q < ULT.r) hurt(S, e, ULT.dmg * (1 - 0.5 * q / ULT.r) * (e.t === 'noyau' ? 0.4 : 1) * 5 * DT / ULT.dur, null, k.s); }
-    if (t > k.at + ULT.dur) S.strikes.splice(i, 1);
+    const U = FACTIONS[S.fac[k.s]].ult || {}, hot = t <= k.at + ULT.dur;
+    if (S.tick % 5 === 0) for (const e of S.ents) if (e.s !== k.s) { const q = dist(k, e); if (q >= ULT.r) continue; const B = T[e.t].b;
+      if (hot) hurt(S, e, (U.dmg || ULT.dmg) * (1 - 0.5 * q / ULT.r) * (e.t === 'noyau' ? U.core || 0.4 : B ? U.bld || 1 : U.unit || 1) * 5 * DT / ULT.dur, null, k.s);
+      else if (e.t !== 'noyau') hurt(S, e, (B ? 45 : 70) * 5 * DT, null, k.s); /* incendie des Crazy */ }
+    if (!hot && U.stun && !k.st) { k.st = 1; for (const e of S.ents) if (e.s !== k.s && e.hp > 0 && dist(k, e) < ULT.r * 1.4) e.emp = Math.max(e.emp || 0, t + (e.t === 'noyau' ? 4 : U.stun)); S.ev.push({ k: 'emp', s: k.s, x: k.x, y: k.y }); }
+    if (t > k.at + ULT.dur + (U.burn || 0)) S.strikes.splice(i, 1);
   }
   // projectiles
   for (let i = S.proj.length - 1; i >= 0; i--) {
