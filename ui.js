@@ -100,7 +100,7 @@ function save() { if (!S || demo || S.over) return; store.set(KEY, JSON.stringif
 function loadSaved(raw) { try { const o = typeof raw === 'string' ? JSON.parse(raw) : raw, st = Z.load(o.sim); if (st.over || st.auto[0]) return false; begin(st, o.cam); return true; } catch (e) { return false; } }
 function toMenu() { $('pause').hidden = $('end').hidden = true; $('menu').hidden = false; $('resume').hidden = !store.get(KEY); startDemo(); }
 function setPause(p) { if (demo || !S || S.over) return; paused = p; $('pause').hidden = !p; if (p) { save(); $('pinfo').textContent = `Carte n° ${S.seed >>> 0} · ${S.n - 1} adversaire${S.n > 2 ? 's' : ''} · ${Z.LEVELS[S.lvl].n}. La partie est enregistrée.`; pauseLabels(); } else audio(); }
-function pauseLabels() { $('pmusic').textContent = 'Musique : ' + (opt.music === false ? 'coupée' : 'activée'); $('psound').textContent = 'Son : ' + (opt.sound ? 'activé' : 'coupé'); $('phint').textContent = 'Conseils : ' + (opt.hints ? 'affichés' : 'masqués'); $('pstyle').textContent = 'Style visuel : ' + V.STYLES[opt.style3].n + ' (toucher pour changer)'; $('pqual').textContent = 'Graphismes : ' + (opt.quality ? 'qualité haute (ombres)' : 'rapides (sans ombres)'); $('pquit').textContent = 'Abandonner la partie'; }
+function pauseLabels() { $('pmusic').textContent = 'Musique : ' + (opt.music === false ? 'coupée' : 'activée'); $('psound').textContent = 'Son : ' + (opt.sound ? 'activé' : 'coupé'); $('phint').textContent = 'Conseils : ' + (opt.hints ? 'affichés' : 'masqués'); $('pstyle').textContent = 'Style visuel : ' + V.STYLES[opt.style3].n + ' (toucher pour changer)'; $('pqual').textContent = 'Graphismes : ' + (opt.quality ? (opt.perf ? 'automatiques, allégés pour la fluidité (palier ' + opt.perf + ' sur 4)' : 'qualité maximale, réglage automatique') : 'rapides (sans ombres)'); $('pquit').textContent = 'Abandonner la partie'; }
 function finish() {
   const win = S.over.win === ME; store.del(KEY); $('end').hidden = false; $('hud').hidden = true;
   $('etitle').textContent = win ? 'Victoire' : 'Défaite'; $('etext').textContent = (win ? 'Le fond du lac est à toi.' : 'Ton dernier bâtiment est tombé.') + ` Durée : ${clock(S.t)}. Carte n° ${S.seed >>> 0}.`;
@@ -289,7 +289,7 @@ $('xphoto').onclick = () => { $('hud').hidden = false; $('xphoto').hidden = true
 $('pmusic').onclick = () => { opt.music = opt.music === false; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('psound').onclick = () => { opt.sound = !opt.sound; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
 $('phint').onclick = () => { opt.hints = !opt.hints; store.set(OPT, JSON.stringify(opt)); pauseLabels(); };
-$('pqual').onclick = () => { opt.quality = opt.quality ? 0 : 1; store.set(OPT, JSON.stringify(opt)); V.setQuality(opt.quality); pauseLabels(); };
+$('pqual').onclick = () => { opt.quality = opt.quality ? 0 : 1; opt.perf = 0; V.setPerf(0); store.set(OPT, JSON.stringify(opt)); V.setQuality(opt.quality); pauseLabels(); };
 $('pstyle').onclick = () => { const k = Object.keys(V.STYLES); opt.style3 = k[(k.indexOf(opt.style3) + 1) % k.length]; store.set(OPT, JSON.stringify(opt)); V.setStyle(opt.style3); pauseLabels(); };
 let quitArm = 0;
 $('pquit').onclick = () => { if (performance.now() < quitArm) { store.del(KEY); toMenu(); } else { quitArm = performance.now() + 3000; $('pquit').textContent = 'Touche encore pour confirmer l’abandon'; } };
@@ -364,7 +364,7 @@ function loop(ts) {
   V.frame(paused ? 1 : acc / DT, now, dt, ui);
   if (!demo && !S.over) { hud(); if (now > saveT) { saveT = now + 20; save(); } }
 }
-if (!V.STYLES[opt.style3]) opt.style3 = 'edge'; V.init($('gl'), fx); V.setQuality(opt.quality); V.setStyle(opt.style3);
+if (!V.STYLES[opt.style3]) opt.style3 = 'edge'; V.init($('gl'), fx); V.setPerf(Math.max(0, (opt.perf || 0) - 1)); V.onPerf = p => { opt.perf = p; store.set(OPT, JSON.stringify(opt)); pauseLabels(); }; V.setQuality(opt.quality); V.setStyle(opt.style3);
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S && !demo && !S.over ? { sim: Z.save(S), cam: { x: V.cam.x, y: V.cam.y, d: V.cam.d } } : {});
 const boot = d => { toMenu(); if (d && d.sim && loadSaved(d)) setPause(true); requestAnimationFrame(loop); };

@@ -15,7 +15,8 @@ const STYLES = {
   dusk: { n: 'Crépuscule', hemi: [0xd9c8ff, 0x3a2440, 1.2], sun: [0xffab6e, 2.9], off: [-52, 26, 16], bg: 0x1a0d1c, exp: 1.2, tint: 1, glow: 1.1 },
   toon: { n: 'Bande dessinée', hemi: [0xffffff, 0x6a5a80, 1.5], sun: [0xffffff, 2.2], off: [-30, 48, 24], bg: 0x151022, exp: 1.05, tint: 1.25, glow: .8, toon: 1 },
 };
-let sun, glow, scorch, scorchN = 0, quality = 1;
+let sun, glow, scorch, scorchN = 0, quality = 1, perf = 0, pfN = 0, pfT = 0, pfLast = 0, pfHold = 0, onPerf = null;
+const DPRS = [2, 1.5, 1.5, 1.15, 1]; // paliers du réglage automatique : netteté, puis reflets, puis ombres, puis halos
 const gcol = new THREE.Color();
 let renderer, scene, camera, gl, fx, ctx, W = 1, Hh = 1, dpr = 1;
 let world = null, mat, instMat, S = null, me = 0;
@@ -54,7 +55,7 @@ function init(glCanvas, fxCanvas) {
   resize();
 }
 function resize() {
-  const r = gl.parentElement.getBoundingClientRect(); W = Math.max(50, r.width | 0); Hh = Math.max(50, r.height | 0); dpr = Math.min(window.devicePixelRatio || 1, quality > 0 ? 2 : 1.25);
+  const r = gl.parentElement.getBoundingClientRect(); W = Math.max(50, r.width | 0); Hh = Math.max(50, r.height | 0); dpr = Math.min(window.devicePixelRatio || 1, quality > 0 ? DPRS[perf] : 1.25);
   renderer.setPixelRatio(dpr); renderer.setSize(W, Hh, false); camera.aspect = W / Hh; camera.updateProjectionMatrix();
   fx.width = W * dpr; fx.height = Hh * dpr;
 }
@@ -193,7 +194,8 @@ function frame(al, now, dt, ui) {
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }
   for (const k in inst) inst[k].instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
   dynLights(now);
-  if (quality > 0 && bloomOK !== false) bloomRender(); else renderer.render(scene, camera);
+  if (quality > 0 && bloomOK !== false && perf < 4) bloomRender(); else renderer.render(scene, camera);
+  autoPerf();
   overlay(now, dt, ui);
 }
 
@@ -347,7 +349,7 @@ function bloomInit() {
 function bloomRender() {
   if (!bl || bl.w !== Math.max(2, W * dpr | 0) || bl.h !== Math.max(2, Hh * dpr | 0)) { if (!bloomInit()) return renderer.render(scene, camera); }
   const pass = (m, to) => { bl.quad.material = m; renderer.setRenderTarget(to); renderer.render(bl.sc, bl.cam); };
-  const wet = STYLES[style].wet ? 1 : 0; wetU.k.value = 0;
+  const wet = STYLES[style].wet && perf < 2 ? 1 : 0; wetU.k.value = 0;
   if (wet) { // passe miroir : la même scène vue depuis sous le sol, sans le sol ni les voiles posés dessus
     rcam.copy(camera); rcam.position.y = -camera.position.y; rcam.up.set(0, 1, 0); rcam.lookAt(cam.x, 0, cam.y); rcam.updateMatrixWorld(); for (const o of noRefl) o.visible = false;
     renderer.setRenderTarget(bl.refl); renderer.render(scene, rcam); for (const o of noRefl) o.visible = true; wetU.t.value = bl.refl.texture; wetU.r.value.set(bl.w, bl.h); wetU.k.value = STYLES[style].wetK || 1; renderer.shadowMap.autoUpdate = false; }
@@ -357,6 +359,11 @@ function bloomRender() {
   blur(bl.a1, bl.b1, 1, 0); blur(bl.b1, bl.a1, 0, 1); blur(bl.a1, bl.a2, 2, 0); blur(bl.a2, bl.b2, 0, 1); blur(bl.b2, bl.a2, 1, 0); blur(bl.a2, bl.b2, 0, 1);
   bl.mix.uniforms.t.value = bl.main.texture; bl.mix.uniforms.b1.value = bl.a1.texture; bl.mix.uniforms.b2.value = bl.b2.texture; bl.mix.uniforms.k.value = glowK; { const y = STYLES[style], m = bl.mix.uniforms; m.dp.value = bl.main.depthTexture; m.tm.value = y.rain ? performance.now() / 1000 % 10000 + 1 : 0; m.P.value.set(y.ink || 0, camera.near, camera.far, y.sat || 1); m.px.value.set(1 / bl.w * dpr, 1 / bl.h * dpr); } pass(bl.mix, null);
 }
-function setQuality(q) { quality = q; renderer.shadowMap.enabled = q > 0; sun.castShadow = q > 0; dpr = Math.min(window.devicePixelRatio || 1, q > 0 ? 2 : 1.25); resize(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
-window.View = { info: () => renderer.info.render, setStyle, STYLES, setQuality, init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
+// Réglage automatique : si l'image descend sous 38 images par seconde pendant 3 secondes, on retire un palier d'effets (jamais l'inverse en cours de partie).
+function autoPerf() { if (/noauto/.test(location.search)) return; const t = performance.now(); if (!pfLast || t - pfLast > 500) { pfLast = t; pfN = pfT = 0; return; } pfT += t - pfLast; pfLast = t; pfN++;
+  if (pfT < 3000) return; const fps = pfN * 1000 / pfT; pfN = pfT = 0; if (t < pfHold || quality < 1 || perf >= 4) return;
+  if (fps < 38) { setPerf(perf + 1); if (onPerf) onPerf(perf, fps); } }
+function setPerf(p) { perf = Math.max(0, Math.min(4, p | 0)); pfHold = performance.now() + 4000; pfN = pfT = 0; setQuality(quality); }
+function setQuality(q) { quality = q; renderer.shadowMap.enabled = q > 0 && perf < 3; sun.castShadow = q > 0 && perf < 3; dpr = Math.min(window.devicePixelRatio || 1, q > 0 ? DPRS[perf] : 1.25); resize(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+window.View = { setPerf, perf: () => perf, set onPerf(f) { onPerf = f; }, info: () => renderer.info.render, setStyle, STYLES, setQuality, init, resize, load, frame, event, ping, proj, pickGround, minimap, icons, cam, scr, CSS, visible, size: () => [W, Hh], scale: () => Hh / (2 * Math.tan(FOV * Math.PI / 360) * cam.d), sinP: Math.sin(PITCH) };
 })();
