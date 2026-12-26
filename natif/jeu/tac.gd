@@ -6,7 +6,10 @@ extends RefCounted
 const W := 9
 const H := 6
 # Force du gardien selon la taille du groupe, réglée par simulation (outils/essai_tac.gd) pour qu'un jeu moyen gagne une fois sur deux.
-const FORCES := [1.10, 1.10, 0.93, 0.93, 0.92, 0.87, 0.88, 0.82]
+const FORCES := [1.02, 1.02, 0.93, 0.87, 0.87, 0.87, 0.87, 0.87]
+const CAISSE := 1          # caisse : abrite à moitié des tirs l'unité qui s'y colle
+const BARIL := 2           # baril : explose quand on tire dessus, blesse tout ce qui le touche
+const SOUFFLE := 0.3       # part des points de vie maximum perdue dans une explosion
 
 var mur := PackedByteArray()
 var us: Array = []
@@ -40,7 +43,7 @@ static func depuis(ents: Array, graine: int, force := -1.0) -> Tac:
 		sd += dmg
 		k += 1
 	# Le gardien : sa force suit celle du groupe qui l'attaque.
-	var n_sent := clampi(ents.size() - 1, 1, 4)
+	var n_sent := clampi(ents.size() - 1, 1, 2)
 	var hg := sh * force
 	var dg := sd * force
 	var chef := fiche(1, "gardien", "Gardien", hg * 0.55, hg * 0.55, 3, 1, dg * 0.5)
@@ -56,12 +59,12 @@ static func depuis(ents: Array, graine: int, force := -1.0) -> Tac:
 	# quelques obstacles au milieu du terrain
 	var pose := 0
 	var essais := 0
-	while pose < 6 and essais < 60:
+	while pose < 8 and essais < 80:
 		essais += 1
 		var x := 2 + c.alea.randi() % (W - 4)
 		var y := c.alea.randi() % H
 		if c.mur[y * W + x] == 0 and c.en(x, y) == null:
-			c.mur[y * W + x] = 1
+			c.mur[y * W + x] = BARIL if pose % 2 == 1 else CAISSE
 			pose += 1
 	return c
 
@@ -109,7 +112,7 @@ func couvert(v: Dictionary) -> bool:
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var x: int = v.x + d.x
 		var y: int = v.y + d.y
-		if x >= 0 and y >= 0 and x < W and y < H and mur[y * W + x] == 1: return true
+		if x >= 0 and y >= 0 and x < W and y < H and mur[y * W + x] == CAISSE: return true
 	return false
 
 func bouge(u: Dictionary, x: int, y: int) -> void:
@@ -120,11 +123,56 @@ func bouge(u: Dictionary, x: int, y: int) -> void:
 # Renvoie les dégâts infligés.
 func frappe(u: Dictionary, v: Dictionary) -> float:
 	var d: float = u.dmg * alea.randf_range(0.85, 1.15)
-	if u.po > 1 and couvert(v): d *= 0.7
+	if u.po > 1 and couvert(v): d *= 0.5
 	v.hp = maxf(0.0, v.hp - d)
 	u.agi = true
 	u.bouge = true
 	return d
+
+# Barils que l'unité peut faire sauter depuis la case (x, y).
+func barils(u: Dictionary, x := -1, y := -1) -> Array:
+	if x < 0:
+		x = u.x
+		y = u.y
+	var r: Array = []
+	if u.agi: return r
+	for by in H:
+		for bx in W:
+			if mur[by * W + bx] != BARIL: continue
+			var dx := absi(bx - x)
+			var dy := absi(by - y)
+			if (maxi(dx, dy) == 1) if u.po == 1 else (dx + dy <= u.po): r.append(Vector2i(bx, by))
+	return r
+
+# Unités que toucherait l'explosion du baril (les huit cases autour).
+func souffle(b: Vector2i) -> Array:
+	var r: Array = []
+	for v in us:
+		if v.hp > 0 and maxi(absi(v.x - b.x), absi(v.y - b.y)) <= 1: r.append(v)
+	return r
+
+# Fait sauter un baril (et ses voisins en chaîne). Renvoie [[unité, dégâts], ...] et remplit `cases` avec les barils détruits.
+func explose(u, b: Vector2i, cases: Array) -> Array:
+	var r: Array = []
+	if u != null:
+		u.agi = true
+		u.bouge = true
+	var file: Array = [b]
+	while not file.is_empty():
+		var q: Vector2i = file.pop_front()
+		if mur[q.y * W + q.x] != BARIL: continue
+		mur[q.y * W + q.x] = 0
+		cases.append(q)
+		for v in souffle(q):
+			var d: float = v.mhp * SOUFFLE
+			v.hp = maxf(0.0, v.hp - d)
+			r.append([v, d])
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var x: int = q.x + dx
+				var y: int = q.y + dy
+				if x >= 0 and y >= 0 and x < W and y < H and mur[y * W + x] == BARIL: file.append(Vector2i(x, y))
+	return r
 
 func reste(camp: int) -> int:
 	var c := 0
@@ -158,6 +206,16 @@ func coup_ia(u: Dictionary) -> Dictionary:
 				var dd := absi(v.x - p.x) + absi(v.y - p.y)
 				proche = mini(proche, dd)
 				if dd <= 2: danger += 1
+		for b in barils(u, p.x, p.y):
+			if maxi(absi(b.x - p.x), absi(b.y - p.y)) <= 1: continue
+			var gain := 0.0
+			for v in souffle(b):
+				if v == u: continue
+				gain += (1.0 if v.camp != u.camp else -1.6) * (2.0 if v.hp <= v.mhp * SOUFFLE else 1.0)
+			var nb: float = gain * 22.0 + alea.randf() * 2.0
+			if gain > 0.5 and nb > note:
+				note = nb
+				best = {"u": u, "x": p.x, "y": p.y, "cible": null, "baril": b}
 		if cs.is_empty():
 			var n: float = -proche * 1.0 - at[p] * 0.01
 			if n - 100 > note:
@@ -178,7 +236,8 @@ func auto() -> int:
 			if u.hp <= 0 or u.camp != tour: continue
 			var c := coup_ia(u)
 			bouge(u, c.x, c.y)
-			if c.cible != null: frappe(u, c.cible)
+			if c.has("baril"): explose(u, c.baril, [])
+			elif c.cible != null: frappe(u, c.cible)
 			if vainqueur() != -1: break
 		fin_tour()
 	var v := vainqueur()

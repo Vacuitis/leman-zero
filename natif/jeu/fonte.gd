@@ -61,10 +61,11 @@ static func humain(m: Node3D, cle: String, teinte: Color, force: float) -> bool:
 		arr[Mesh.ARRAY_BONES] = b
 		arr[Mesh.ARRAY_WEIGHTS] = w
 		arr[Mesh.ARRAY_INDEX] = ix
-		var im := ImporterMesh.new()
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mat_peint(), "corps")
-		im.generate_lods(60.0, 25.0, [])
-		_cache[cle] = im.get_mesh()
+		# Pas de versions allégées ici : la simplification automatique écrase les personnages à squelette (essayé, ils devenaient des éclats plats).
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.surface_set_material(0, mat_peint())
+		_cache[cle] = am
 	premier.mesh = _cache[cle]
 	for s in 16: 
 		if s < premier.get_surface_override_material_count(): premier.set_surface_override_material(s, null)

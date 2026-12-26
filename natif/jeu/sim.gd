@@ -353,7 +353,7 @@ func gen_map() -> void:
 		for q in pois:
 			if hyp(q.x - x, q.y - y) < 14: bad = true
 		if bad: continue
-		pois.append({"x": x + 0.5, "y": y + 0.5, "k": "grotte" if pois.size() % 2 == 0 else "hangar", "etat": 0, "s": -1, "prime": pois.size() % 2})
+		pois.append({"x": x + 0.5, "y": y + 0.5, "k": "grotte" if pois.size() % 2 == 0 else "hangar", "etat": 0, "s": -1, "prime": 1 if rnd() < 0.5 else 0})
 	var k0 := int(rnd() * Q)
 	var s2: Array = []
 	var f2: Array = []
@@ -1233,13 +1233,10 @@ func fixer(s: int, id: int) -> void:
 func _poi_gagne(s: int, P: Dictionary) -> void:
 	P.etat = 1
 	P.s = s
-	if P.prime == 0: money[s] += 1500
+	if P.prime == 0: money[s] += 2000
 	else:
-		var chez = null
-		for e in ents:
-			if e.s == s and e.isb and (chez == null or e.t == "noyau"): chez = e
-		if chez != null:
-			for i in 10: spawn(s, FACTIONS[fac[s]].troops[0], chez.x + cos(i * 0.63) * 3.0, chez.y + sin(i * 0.63) * 3.0)
+		# les dix combattants libérés apparaissent sur place, prêts à suivre le commando
+		for i in 10: spawn(s, FACTIONS[fac[s]].troops[0], P.x + cos(i * 0.63) * 2.6, P.y + sin(i * 0.63) * 2.6)
 	ev.append({"k": "prime", "s": s, "p": P.prime, "x": P.x, "y": P.y})
 
 # Fin du combat au tour par tour joué par le joueur : `morts` = unités perdues pendant le combat.
@@ -1678,8 +1675,17 @@ func step_u(u: Dictionary) -> void:
 			for e in near(u, 5.0):
 				if e.s == u.s and not e.isb and e.t != "drone" and e.t != "explo" and e.hp > 0: autres.append(e)
 			autres.sort_custom(func(a, b): return hyp(a.x - u.x, a.y - u.y) < hyp(b.x - u.x, b.y - u.y))
-			for e in autres:
-				if gr.size() < 7: gr.append(e)
+			# Trois combattants au plus : le commando, le plus puissant et le plus mobile de l'escorte.
+			if autres.size() <= 2: gr.append_array(autres)
+			else:
+				var fort = autres[0]
+				for e in autres:
+					if e.hp * T[e.t].dmg / maxf(0.25, T[e.t].cd) > fort.hp * T[fort.t].dmg / maxf(0.25, T[fort.t].cd): fort = e
+				var vif = null
+				for e in autres:
+					if e != fort and (vif == null or T[e.t].sp > T[vif.t].sp): vif = e
+				gr.append(fort)
+				gr.append(vif)
 			var ids: Array = []
 			for e in gr: ids.append(e.id)
 			if ai[u.s] != null:

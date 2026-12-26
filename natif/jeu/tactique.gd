@@ -24,6 +24,7 @@ var m_va: StandardMaterial3D
 var m_tir: StandardMaterial3D
 var m_sel: StandardMaterial3D
 var touche := {}
+var objets := {}                    # case -> décor de l'obstacle posé dessus
 
 func pos(x: float, y: float, h := 0.0) -> Vector3:
 	return O + Vector3((x - (Tac.W - 1) / 2.0) * C, h, (y - (Tac.H - 1) / 2.0) * C)
@@ -39,6 +40,13 @@ func _mat(col: Color, e: float) -> StandardMaterial3D:
 		m.emission_energy_multiplier = e
 	return m
 
+func _piece(parent: Node3D, nom: String, larg: float, p: Vector3) -> void:
+	var n := partie.monde.kit.piece(nom)
+	var tz: Vector3 = n.get_meta("taille")
+	n.scale = Vector3.ONE * larg / maxf(tz.x, tz.z)
+	n.position = p
+	parent.add_child(n)
+
 func _voile_mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -52,20 +60,13 @@ func _alentours() -> void:
 	alea.seed = 77 + int(partie.S.duel.poi)
 	var lx := Tac.W * C / 2.0
 	var lz := Tac.H * C / 2.0
-	var v := Ville.new(alea)
-	for k in 7:
-		v.immeuble(O + Vector3(-lx - 3.0 + k * (2 * lx + 6.0) / 6.0 + alea.randf_range(-1.0, 1.0), -0.1, -lz - alea.randf_range(5.5, 9.0)), alea.randf_range(3.6, 5.0), 2 + alea.randi() % 4, alea.randf_range(-0.2, 0.2))
-	for cote in [-1, 1]:
-		for k in 2: v.immeuble(O + Vector3(cote * (lx + alea.randf_range(8.0, 11.0)), -0.1, -lz + 2.0 + k * 7.0), alea.randf_range(3.4, 4.4), 2 + alea.randi() % 3, alea.randf_range(-0.3, 0.3))
-		v.debris(O + Vector3(cote * (lx + 3.6), -0.1, lz - 1.0), alea.randf() * TAU)
-	add_child(v.termine())
-	var noms := ["moon_rock_01", "moon_rock_04", "rock_07", "tree_stump_01", "dead_tree_trunk_02", "covered_car", "concrete_road_barrier_02", "moon_rock_06", "shrub_03"]
-	for k in 22:
-		var a := k / 22.0 * TAU + alea.randf_range(-0.1, 0.1)
-		var p := Vector3(cos(a) * (lx + alea.randf_range(2.2, 5.5)), 0, sin(a) * (lz + alea.randf_range(2.0, 4.5)))
+	var noms := ["moon_rock_01", "moon_rock_04", "rock_07", "rock_09", "namaqualand_boulder_04", "tree_stump_01", "dead_tree_trunk_02", "moon_rock_06", "shrub_03", "quiver_tree_02"]
+	for k in 34:
+		var a := k / 34.0 * TAU + alea.randf_range(-0.1, 0.1)
+		var p := Vector3(cos(a) * (lx + alea.randf_range(2.4, 9.0)), 0, sin(a) * (lz + alea.randf_range(2.2, 7.0)))
 		if absf(p.x) < lx + 1.2 and absf(p.z) < lz + 1.2: continue
 		var nom: String = noms[alea.randi() % noms.size()]
-		var r := partie.monde.modele(nom, alea.randf_range(3.4, 4.6) if nom == "covered_car" else alea.randf_range(1.4, 3.0), true)
+		var r := partie.monde.modele(nom, alea.randf_range(3.5, 5.0) if nom == "quiver_tree_02" else alea.randf_range(1.4, 3.4), true)
 		r.position = O + p
 		r.rotation.y = alea.randf() * TAU
 		add_child(r)
@@ -78,8 +79,10 @@ func _alentours() -> void:
 func _ready() -> void:
 	# sol de la cour : béton sale autour, dalles fissurées sous les pieds (deux teintes en damier)
 	var m_cour := StandardMaterial3D.new()
-	m_cour.albedo_texture = load("res://tiers/ph/sol/dirty_concrete_diff_1k.jpg")
-	m_cour.albedo_color = Color(0.30, 0.31, 0.38)
+	m_cour.albedo_texture = load("res://tiers/ph/sol/mud_cracked_dry_riverbed_002_diff_2k.jpg")
+	m_cour.normal_enabled = true
+	m_cour.normal_texture = load("res://tiers/ph/sol/mud_cracked_dry_riverbed_002_nor_gl_2k.jpg")
+	m_cour.albedo_color = Color(0.62, 0.58, 0.60)
 	m_cour.uv1_triplanar = true
 	m_cour.uv1_scale = Vector3(0.12, 0.12, 0.12)
 	m_cour.roughness = 0.85
@@ -105,7 +108,7 @@ func _ready() -> void:
 	m_va = _voile_mat(Color(0.2, 0.85, 1.0, 0.42))
 	m_tir = _voile_mat(Color(1.0, 0.15, 0.1, 0.5))
 	m_sel = _voile_mat(Color(1.0, 0.85, 0.3, 0.8))
-	var couverts := ["", "", "tree_stump_01", "dead_tree_trunk_02", "covered_car", "concrete_road_barrier_02"]
+	var m_rouge := partie.mat_neon(Color(1.0, 0.25, 0.1), 2.5)
 	for y in Tac.H:
 		for x in Tac.W:
 			partie.boite(self, Vector3(C * 0.96, 0.14, C * 0.96), pos(x, y, -0.07), dalles[(x + y) % 2], false)
@@ -118,13 +121,20 @@ func _ready() -> void:
 			q.material_override = m_base
 			add_child(q)
 			cases.append(q)
-			if combat.mur[y * Tac.W + x] == 1:
-				var nom: String = couverts[(x * 5 + y * 3) % couverts.size()]
-				if nom == "": nom = Monde.ROCHERS[(x * 7 + y * 3) % Monde.ROCHERS.size()]
-				var r := partie.monde.modele(nom, C * (1.25 if nom == "covered_car" else 0.95), true)
+			var genre: int = combat.mur[y * Tac.W + x]
+			if genre != 0:
+				var r := Node3D.new()
 				r.position = pos(x, y)
 				r.rotation.y = x * 1.3 + y
 				add_child(r)
+				objets[Vector2i(x, y)] = r
+				if genre == Tac.CAISSE:
+					_piece(r, ["prop_cargobox5a", "prop_cargobox5b", "prop_cargobox1_a"][(x + y) % 3], C * 0.8, Vector3.ZERO)
+					_piece(r, "prop_smallbox", C * 0.36, Vector3(C * 0.2, 0, C * 0.34))
+				else:
+					for k in 3: _piece(r, "prop_barrel", C * 0.34, Vector3(cos(k * 2.1) * C * 0.2, 0, sin(k * 2.1) * C * 0.2))
+					partie.cyl(r, C * 0.4, 0.05, Vector3(0, 0.04, 0), m_rouge, -1.0, false)
+					partie.lampe(r, Vector3(0, 1.6, 0), Color(1.0, 0.3, 0.1), 3.5, 1.2)
 	_alentours()
 	for k in 4:
 		partie.lampe(self, O + Vector3((-1 if k % 2 == 0 else 1) * Tac.W * C * 0.45, 5.0, (-1 if k < 2 else 1) * Tac.H * C * 0.45), VIOLET if k % 2 == 1 else Partie.COUL[partie.S.fac[partie.moi]], 16.0, 1.6)
@@ -215,12 +225,13 @@ func _rafraichit() -> void:
 		l.modulate = Color(0.4, 1.0, 0.5) if u.camp == 0 else Color(1.0, 0.45, 0.4)
 		if u.camp == 0 and u.bouge and u.agi: l.modulate = Color(0.55, 0.6, 0.6)
 	for c in cases: (c as MeshInstance3D).material_override = m_base
-	var txt := "Touche une de tes unités, puis une case bleue pour avancer ou un ennemi sur case rouge pour frapper. Un rocher voisin protège des tirs."
+	var txt := "Touche une de tes unités, puis une case bleue pour avancer ou un ennemi sur case rouge pour frapper. Une caisse voisine protège à moitié des tirs. Un baril visé explose et blesse tout ce qui le touche, amis compris."
 	if choisi != null and choisi.hp > 0 and combat.tour == 0:
 		var at := combat.atteignables(choisi)
 		for p in at: (cases[p.y * Tac.W + p.x] as MeshInstance3D).material_override = m_va
 		(cases[choisi.y * Tac.W + choisi.x] as MeshInstance3D).material_override = m_sel
 		for v in combat.cibles(choisi): (cases[v.y * Tac.W + v.x] as MeshInstance3D).material_override = m_tir
+		for b in combat.barils(choisi): (cases[b.y * Tac.W + b.x] as MeshInstance3D).material_override = m_tir
 		txt = "%s : %d points de vie, frappe %d, portée %d, déplacement %d.%s" % [choisi.n, ceili(choisi.hp), roundi(choisi.dmg), choisi.po, choisi.pm, "  A déjà frappé ce tour." if choisi.agi else ""]
 	aide.text = txt
 	titre.text = ("Combat contre le gardien, tour %d : à toi" % combat.n_tour) if combat.tour == 0 else "Le gardien joue…"
@@ -260,6 +271,28 @@ func _anime_frappe(u: Dictionary, v: Dictionary) -> void:
 	partie._joue(f, "idle")
 	_rafraichit()
 
+func _anime_baril(u: Dictionary, b: Vector2i) -> void:
+	var f: Dictionary = fiches[u.k]
+	_tourne(u, b.x, b.y)
+	f["clip"] = ""
+	partie._joue(f, "att", 0.05, 1.3)
+	var de: Vector3 = (f.n as Node3D).position + Vector3(0, f.haut * 0.6, 0)
+	if u.po > 1: partie.rayon(de, pos(b.x, b.y, 0.6), Color(1.0, 0.8, 0.5), 0.1, 0.25)
+	await get_tree().create_timer(0.25).timeout
+	var cases_b: Array = []
+	var touches := combat.explose(u, b, cases_b)
+	for q in cases_b:
+		partie.explosion(pos(q.x, q.y, 0.5), 1.5)
+		if objets.has(q):
+			(objets[q] as Node3D).queue_free()
+			objets.erase(q)
+	for t in touches:
+		var v: Dictionary = t[0]
+		partie.texte_flottant((fiches[v.k].n as Node3D).position + Vector3(0, 2.2, 0), "-%d" % roundi(t[1]), Color(1.0, 0.5, 0.3))
+	await get_tree().create_timer(0.5).timeout
+	partie._joue(f, "idle")
+	_rafraichit()
+
 func _souffle() -> void:
 	if occupe or fini or combat.tour != 0 or not combat.second_souffle: return
 	for u in combat.us:
@@ -281,7 +314,8 @@ func _fin_tour() -> void:
 		if u.hp <= 0 or u.camp != 1: continue
 		var c := combat.coup_ia(u)
 		await _anime_bouge(u, c.x, c.y)
-		if c.cible != null: await _anime_frappe(u, c.cible)
+		if c.has("baril"): await _anime_baril(u, c.baril)
+		elif c.cible != null: await _anime_frappe(u, c.cible)
 		if combat.vainqueur() != -1: break
 	if combat.vainqueur() == -1: combat.fin_tour()
 	occupe = false
@@ -298,7 +332,8 @@ func _auto() -> void:
 			if u.hp <= 0 or u.camp != 0: continue
 			var c := combat.coup_ia(u)
 			await _anime_bouge(u, c.x, c.y)
-			if c.cible != null: await _anime_frappe(u, c.cible)
+			if c.has("baril"): await _anime_baril(u, c.baril)
+			elif c.cible != null: await _anime_frappe(u, c.cible)
 			if combat.vainqueur() != -1: break
 		occupe = false
 		_verifie()
@@ -311,7 +346,7 @@ func _verifie() -> void:
 	fini = true
 	occupe = true
 	var prime: int = partie.S.pois[partie.S.duel.poi].prime
-	titre.text = ("VICTOIRE ! " + ("Tu gagnes 1 500 lumen." if prime == 0 else "Dix combattants rejoignent ta base.")) if v == 0 else "DÉFAITE. Ton groupe est perdu, le commando reviendra à la base."
+	titre.text = ("VICTOIRE ! " + ("Tu gagnes 2 000 lumen." if prime == 0 else "Dix combattants te rejoignent sur place.")) if v == 0 else "DÉFAITE. Ton groupe est perdu, le commando reviendra à la base."
 	titre.add_theme_font_size_override("font_size", 40)
 	aide.text = ""
 	await get_tree().create_timer(2.6).timeout
@@ -330,7 +365,7 @@ func _tape(p: Vector2) -> void:
 	var y := roundi(q.z / C + (Tac.H - 1) / 2.0)
 	var v = combat.en(x, y) if not (x < 0 or y < 0 or x >= Tac.W or y >= Tac.H) else null
 	# On touche d'instinct le corps du personnage, pas la dalle sous ses pieds : on cherche donc d'abord l'unité la plus proche du doigt.
-	var utile: bool = v != null or (choisi != null and not choisi.bouge and combat.atteignables(choisi).has(Vector2i(x, y)))
+	var utile: bool = v != null or (choisi != null and (Vector2i(x, y) in combat.barils(choisi) or (not choisi.bouge and combat.atteignables(choisi).has(Vector2i(x, y)))))
 	var meilleur := 26.0 if utile else 75.0
 	for u in combat.us:
 		if u.hp <= 0: continue
@@ -344,7 +379,11 @@ func _tape(p: Vector2) -> void:
 	if v != null and v.camp == 0:
 		choisi = v
 	elif choisi != null and choisi.hp > 0:
-		if v != null and v in combat.cibles(choisi):
+		if v == null and Vector2i(x, y) in combat.barils(choisi):
+			occupe = true
+			await _anime_baril(choisi, Vector2i(x, y))
+			occupe = false
+		elif v != null and v in combat.cibles(choisi):
 			occupe = true
 			await _anime_frappe(choisi, v)
 			occupe = false

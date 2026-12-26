@@ -1088,7 +1088,7 @@ func _evenement(q: Dictionary) -> void:
 		if q.s == moi: hud.dit("Lieu conquis !" if q.win else "Le gardien a tenu bon : ton groupe est perdu", true)
 		else: hud.dit("L'ennemi a pris un lieu gardé" if q.win else "Un commando ennemi a échoué face à un gardien")
 	elif k == "prime":
-		if q.s == moi: hud.dit("Butin : 1 500 lumen" if q.p == 0 else "Butin : dix combattants arrivent à ta base", true)
+		if q.s == moi: hud.dit("Butin : 2 000 lumen" if q.p == 0 else "Butin : dix combattants te rejoignent sur place", true)
 	elif k == "tidewarn": hud.dit("Marée de lumen dans 25 secondes : les rives vont bouger", true)
 	elif k == "tide": hud.dit("La marée de lumen redessine les rives", true)
 	elif k == "sdwarn": hud.dit("Réserves épuisées : mort subite dans 3 minutes", true)
