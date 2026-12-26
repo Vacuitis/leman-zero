@@ -20,6 +20,7 @@ var cadre_zone: Panel
 var voile_pause: Control
 var voile_fin: Control
 var b_son: Button
+var l_diag: Label
 var b_qualite: Button
 var b_abandon: Button
 var onglet := 0
@@ -160,6 +161,11 @@ func _voile(titre: String, couleur: Color) -> VBoxContainer:
 func _pause() -> void:
 	var c := _voile("PAUSE", CYAN)
 	voile_pause = c.get_parent()
+	l_diag = Label.new()
+	l_diag.add_theme_font_size_override("font_size", 15)
+	l_diag.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
+	l_diag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.add_child(l_diag)
 	c.add_child(bouton("Reprendre", partie.action.bind("pause"), Vector2(360, 66)))
 	b_qualite = bouton("Qualité", partie.action.bind("qualite"), Vector2(360, 66))
 	c.add_child(b_qualite)
@@ -248,6 +254,7 @@ func maj() -> void:
 	_maj_actions(S, moi)
 	_maj_sel(S, moi)
 	if n_maj % 2 == 0: _maj_mini(S, moi)
+	l_diag.text = partie.diag
 	b_qualite.text = "Qualité : " + ["Basse", "Moyenne", "Haute"][partie.qualite] + (" (auto)" if partie.auto_q else "")
 
 func _liste(S: Sim, moi: int) -> Array:

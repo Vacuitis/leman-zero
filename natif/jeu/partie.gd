@@ -59,6 +59,12 @@ var auto_q := true
 var t_mes := 0.0
 var n_mes := 0
 var ips := 60.0
+var portee_vue := 80.0
+var diag := ""
+var ips_min := 999.0
+var t_cpu := 0.0
+var t_gpu := 0.0
+var t_proc := 0.0
 var pluie: GPUParticles3D
 var marques: Array = []
 var hud_sale := true
@@ -133,6 +139,7 @@ func _ready() -> void:
 	voix.entendu.connect(_voix)
 	voix.etat.connect(func(m: String) -> void: hud.dit(m))
 	if OS.get_environment("LZ_VOIX") != "": get_tree().create_timer(2.0).timeout.connect(func() -> void: _voix(OS.get_environment("LZ_VOIX")))
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	hud = Hud.new()
 	hud.partie = self
 	add_child(hud)
@@ -548,6 +555,12 @@ func _unite(t: String, s: int, couleur = null) -> Dictionary:
 		_teinte(m, col, 0.3, _cache_teinte("x" + fac))
 		ap = _trouve(m, "AnimationPlayer")
 		f.haut = 2.5
+		# Les clips de course de ce modèle déplacent eux-mêmes le personnage puis le ramènent au départ à chaque boucle
+		# (il semblait courir sur place puis sauter) : on coupe ce déplacement, le jeu s'en charge.
+		for nom in (ap as AnimationPlayer).get_animation_list():
+			var an: Animation = (ap as AnimationPlayer).get_animation(nom)
+			for i in an.get_track_count():
+				if an.track_get_type(i) == Animation.TYPE_POSITION_3D and str(an.track_get_path(i)).ends_with(":root"): an.track_set_enabled(i, false)
 	else:
 		m = (load(Q + HUMAIN[fac] + ".glb") as PackedScene).instantiate()
 		var e := 1.25
@@ -729,6 +742,7 @@ func _apres_pas() -> void:
 		hud.fin(S.over.win == moi, S)
 
 func _affiche(dt: float) -> void:
+	portee_vue = cam.dist * 1.9 + 14.0
 	var k := clampf(t_sync / Sim.DT, 0.0, 1.0)
 	var na := 0
 	var nb := 0
@@ -737,9 +751,18 @@ func _affiche(dt: float) -> void:
 		var f: Dictionary = vus[id]
 		var n: Node3D = f.n
 		if f.mort: continue
-		n.visible = f.vu
-		if not f.vu: continue
 		var p: Vector2 = (f.p0 as Vector2).lerp(f.p1, k)
+		# Hors de l'écran ou dans le brouillard : ni affichage ni animation (gros gain de calcul sur téléphone).
+		var actif: bool = f.vu
+		if actif and not f.isb:
+			var pw := monde.w(p.x, p.y)
+			actif = Vector2(pw.x - cam.cible.x, pw.z - cam.cible.z).length() < portee_vue
+		n.visible = actif
+		if actif != f.get("actif", true):
+			f["actif"] = actif
+			if f.get("ap") != null: (f.ap as AnimationPlayer).active = actif
+			if not actif: n.position = monde.w(p.x, p.y, f.get("vol", 0.0))
+		if not actif: continue
 		var choisi: bool = sel.has(id) or selb == id
 		var col: Color = COUL[S.fac[f.s]]
 		if f.isb:
@@ -1160,6 +1183,13 @@ func _mesure(dt: float) -> void:
 	n_mes += 1
 	if t_mes >= 1.0:
 		ips = n_mes / t_mes
+		if not pause and Engine.get_frames_drawn() > 30:
+			ips_min = minf(ips_min, ips)
+			var rid := get_viewport().get_viewport_rid()
+			t_cpu = lerpf(t_cpu, RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu(), 0.3)
+			t_gpu = lerpf(t_gpu, RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.3)
+			t_proc = lerpf(t_proc, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.3)
+			diag = "Mesures : %d images/s (pire %d), qualité %s\njeu %.0f ms, préparation de l'image %.0f ms, carte graphique %.0f ms\n%d objets, %d appels, règles %.0f ms" % [roundi(ips), roundi(ips_min), ["basse", "moyenne", "haute"][qualite], t_proc, t_cpu, t_gpu, int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), pas_ms]
 		if auto_q and Engine.get_frames_drawn() > 300 and ips < 38.0 and qualite > 0: regle_qualite(qualite - 1)
 		t_mes = 0.0
 		n_mes = 0
