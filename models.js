@@ -234,8 +234,8 @@ if (window.LZA) {
     yakuza: { s: [1.25, .82, 1.25], top: 2.55, k: 2, c: { Wood: 0x6a3a52, Wood_Light: [0xff3d6e, 1.6] }, x: (m, tc) => m.box(.05, .5, .3, [0xff3d6e][0], 1.12, .7, .5, null, 2.4).box(.05, .5, .3, K.cyan, 1.12, .7, -.5, null, 2.4).sph(.1, 0xff3d6e, 1.0, 1.5, 1.0, 2.6).sph(.1, 0xff3d6e, -1.0, 1.5, 1.0, 2.6) } };
   const pad = (r, n) => new Mesher().cyl(r, r + .06, .1, n || 20, 0x4b4456, 0, .05, 0);
   // caserne et usine propres à chaque faction, dans la même famille de formes que son Noyau
-  const FBC = { Stone: 0x454160, Stone_Light: 0x6f6c96, Walls: 0x6f6c96, Wood: 0x4a3552, Wood_Light: 0x7a5a86, Gold: [0xffe08a, 1.6], Metal_Light: 0x77708c, Windows: [0xffc870, 1.25], Glass: [0x46e0f0, 1.8], White: [0xffe08a, 1.8], Black: 0x15131f, DarkWood: 0x3a3350, DarkBrown: 0x221f30, Light: 0x77708c };
-  const FB = { bk: { crazy: [1.05, 0], tough: [1.05, 0], priest: [1, 0], yakuza: [1, 0] }, us: { crazy: [1.05, H], tough: [1.0, H], priest: [.95, 0], yakuza: [1.0, H] } };
+  const FBC = { Green: 0x2a4a6a, RoofBricks: 0x2e2b42, Stone: 0x454160, Stone_Light: 0x6f6c96, Walls: 0x6f6c96, Wood: 0x4a3552, Wood_Light: 0x7a5a86, Gold: [0xffe08a, 1.6], Metal_Light: 0x77708c, Windows: [0xffc870, 1.25], Glass: [0x46e0f0, 1.8], White: [0xffe08a, 1.8], Black: 0x15131f, DarkWood: 0x3a3350, DarkBrown: 0x221f30, Light: 0x77708c };
+  const FB = { bk: { crazy: [1.05, 0], tough: [1.05, 0], priest: [1, 0], yakuza: [1, 0] }, us: { crazy: [1.05, H], tough: [1.0, H], priest: [.95, 0], yakuza: [1.0, H] }, lb: { crazy: [1, 0], tough: [1, 0], priest: [.9, 0], yakuza: [.72, 0] } };
   const fb = (kind, old, size) => (tc, lv, fac) => { const q = HQ[fac], f = FB[kind][fac]; if (!q || !f || !window.LZA[kind + '_' + fac]) return old(tc, lv, fac);
     const m = new Mesher().tbox(size, .1, size, .93, 0x4b4456, 0, .05, 0).raw(kind + '_' + fac, nm => q.c[nm] !== undefined ? q.c[nm] : nm === 'Main' ? [tc, q.k || 1.7] : FBC[nm] !== undefined ? FBC[nm] : null, f[0], 0, .08, 0, f[1]);
     if (kind === 'bk' && fac === 'crazy') m.box(1.5, .05, .07, tc, 0, 1.87, 0, null, 2.4).box(1.5, .05, .07, K.warn, 0, 1.62, .52, null, 2.2).box(1.5, .05, .07, K.warn, 0, 1.62, -.52, null, 2.2);
@@ -259,7 +259,7 @@ if (window.LZA) {
     caserne: tc => new Mesher().tbox(1.84, .1, 1.84, .93, 0x4b4456, 0, .05, 0).raw('b_sup', skin(tc), 1.5, 0, .08, 0).raw('b_single', skin(tc), 1.5, 0, .3, 0).box(.1, .42, .14, K.green, .78, 1.0, 0, null, 2.6).box(.1, .14, .42, K.green, .78, 1.0, 0, null, 2.6).box(.1, .04, 1.1, tc, 0, 1.79, 0, null, 2),
     usine: tc => new Mesher().tbox(2.84, .1, 2.84, .93, 0x4b4456, 0, .05, 0).raw('b_L', skin(tc), 2.7, 0, .08, 0).raw('b_vent', skin(tc), .5, -.7, 1.3, -.7).raw('b_vent', skin(tc), .5, -.1, 1.3, -.7).box(.06, .5, .9, K.warn, 1.36, .5, .7, null, 2).box(2.2, .05, .12, K.warn, 0, .16, 1.38, null, 1.8),
     labo: tc => new Mesher().tbox(1.84, .1, 1.84, .93, 0x4b4456, 0, .05, 0).raw('b_long', skin(tc), 1.75, 0, .08, .35).raw('b_radar', skin(tc), .7, -.35, .08, -.5, 2.2).sph(.2, K.cyan, .5, .5, -.55, 2.6).cyl(.03, .03, .5, 6, K.light, .5, .25, -.55).box(1.2, .05, .1, tc, 0, 1.02, .35, null, 1.8) });
-  pro.caserne = fb('bk', pro.caserne, 1.84); pro.usine = fb('us', pro.usine, 2.84);
+  pro.caserne = fb('bk', pro.caserne, 1.84); { const lab = fb('lb', pro.labo, 1.84); pro.labo = (tc, lv, fac) => { const m = lab(tc, lv, fac); return window.LZA['lb_' + fac] ? m.raw('b_radar', skin(tc), .5, .62, .08, -.62, 2.2).sph(.16, K.cyan, -.62, .34, .62, 2.6).cyl(.03, .03, .34, 6, K.light, -.62, .17, .62) : m; }; } pro.usine = fb('us', pro.usine, 2.84);
   for (const k in pro) { const old = MODEL[k]; MODEL[k] = (tc, lv, fac) => window.LZA.off ? old(tc, lv, fac) : pro[k](tc, lv, fac); }
 }
 window.LZM = { crease, Mesher, MODEL, HEIGHT, K, H };
