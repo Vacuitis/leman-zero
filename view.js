@@ -33,7 +33,7 @@ function init(glCanvas, fxCanvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   hemi = new THREE.HemisphereLight(0x9fb0ff, 0x3a2440, 1.25); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xffe2c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; scene.add(sun); scene.add(sun.target); rim = new THREE.DirectionalLight(0xff2d9a, 0); scene.add(rim); scene.add(rim.target);
+  sun = new THREE.DirectionalLight(0xffe2c4, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; scene.add(sun); scene.add(sun.target); rim = new THREE.DirectionalLight(0xff2d9a, 0); scene.add(rim); scene.add(rim.target); for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 2); plights.push(l); scene.add(l); }
   // halos de lumière posés au sol et traces de brûlure
   const disc = (stops) => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, col]) => g.addColorStop(o, col)); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); };
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -192,6 +192,7 @@ function frame(al, now, dt, ui) {
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i], q = now - c.t0; if (q > 5) { corpses.splice(i, 1); continue; } put(c.t + '~d' + Math.min(3, q / .19 | 0), c.fac, c.x, -Math.max(0, q - 3.4) * .25, c.y, c.a, 0); }
   for (const [id, m] of bmesh) if (!alive.has(id) || !S.map.get(id)) { scene.remove(m.g); bmesh.delete(id); }
   for (const k in inst) inst[k].instanceMatrix.needsUpdate = true; glow.instanceMatrix.needsUpdate = true; if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
+  dynLights(now);
   if (quality > 0 && bloomOK !== false) bloomRender(); else renderer.render(scene, camera);
   overlay(now, dt, ui);
 }
@@ -318,7 +319,20 @@ function setStyle(k) {
   scene.traverse(o => { if (o.material && o.material.userData.unit) o.material = unitMat(); });
 }
 /* ---------- lueurs néon : les zones très lumineuses débordent en halo ---------- */
-let bloomOK, bl = null; const noRefl = [], wetU = { t: { value: null }, k: { value: 0 }, r: { value: new THREE.Vector2(1, 1) } }, rcam = new THREE.PerspectiveCamera();
+let bloomOK, bl = null;
+/* ---------- éclairage dynamique : tirs, explosions, flammes et frappes éclairent vraiment le décor autour d'eux ----------
+   Huit lumières ponctuelles sont réattribuées à chaque image aux sources les plus fortes du moment. */
+const plights = [], LCOL = { arc: 0x66f6ff, volt: 0x66f6ff, bolt: 0x7fb0ff, las: 0xff5a5a, pla: 0xff4fd8, rail: 0x9fd0ff, flam: 0xff7a30, chain: 0x66f6ff };
+function dynLights(now) {
+  const c = [];
+  if (quality > 0 && S) { for (const e of effects) { const q = (now - e.t0) / e.dur; if (q < 0 || q > 1 || Math.abs(e.x - cam.x) > cam.d || Math.abs(e.y - cam.y) > cam.d) continue;
+      if (e.k === 'boom') c.push([e.x, e.y, 1.1, (e.big ? 26 : 14) * (e.r || 1) * (1 - q), 0xffa040]); else if (e.k === 'flame') c.push([e.x, e.y, .8, 5 * (1 - q), 0xff7a30]);
+      else if (e.k === 'shot') { if (now - e.t0 < .09) c.push([e.x, e.y, .7, 7, LCOL[e.w] || 0xffe9b0]); if (q > .7 && (e.w === 'pla' || e.w === 'can' || e.w === 'mis' || e.w === 'rail')) c.push([e.x2, e.y2, .6, 9, LCOL[e.w] || 0xffb060]); }
+      else if (e.k === 'hack') c.push([e.x2, e.y2, 1, 6, 0x66f6ff]); }
+    for (const k of S.strikes) c.push([k.x, k.y, 3, S.t > k.at ? 90 : 10 + 8 * Math.sin(now * 8), K.lumen]);
+    c.sort((a, b) => b[3] - a[3]); }
+  plights.forEach((l, i) => { const q = c[i]; if (q) { l.position.set(q[0], q[2], q[1]); l.intensity = q[3]; l.color.set(q[4]); l.distance = 6 + Math.sqrt(q[3]) * 1.2; } else l.intensity = 0; });
+} const noRefl = [], wetU = { t: { value: null }, k: { value: 0 }, r: { value: new THREE.Vector2(1, 1) } }, rcam = new THREE.PerspectiveCamera();
 function bloomInit() {
   const g = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !g.getExtension('EXT_color_buffer_float')) return bloomOK = false;
   const w = Math.max(2, W * dpr | 0), h = Math.max(2, Hh * dpr | 0), rt = (x, y, o) => new THREE.WebGLRenderTarget(x, y, Object.assign({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, o));
