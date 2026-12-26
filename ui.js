@@ -246,6 +246,8 @@ function hint() {
   const c = {}; let army = 0; for (const e of S.ents) if (e.s === ME) { c[e.t] = (c[e.t] || 0) + 1; if (T[e.t].w && !T[e.t].b) army++; }
   const p = S.pw[ME];
   if (!c.noyau && S.money[ME] < 2000) return 'Plus de Noyau : protège tes bâtiments restants.';
+  if (S.res && S.res[ME] < 15 && S.res[ME] > 0) return `Réserve presque vide : plus que ${S.res[ME]} unités formables. Chaque perte compte, attaque groupé.`;
+  if (Z.pop(S, ME) >= Z.CAP - 1 && c.labo) return 'Effectif au maximum : sélectionne des unités faibles et touche deux fois Démanteler pour faire de la place.';
   if (!c.reacteur) return 'Onglet Bâtir : pose un Réacteur près du Noyau pour avoir de l’énergie.';
   if (!c.raffinerie) return 'Pose une Raffinerie près des cristaux roses : elle arrive avec un drone récolteur.';
   if (p.low) return 'Énergie insuffisante, tout tourne au ralenti : ajoute un Réacteur.';
