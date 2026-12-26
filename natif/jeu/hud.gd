@@ -2,7 +2,8 @@ class_name Hud
 extends CanvasLayer
 # L'interface d'une partie : tout ce qui se touche est en bas de l'écran, à portée des pouces (téléphone tenu à l'horizontale).
 
-const ONGLETS := ["Bâtir", "Troupes", "Engins", "Noyau"]
+const ONGLETS := ["Bâtir", "Troupes", "Engins", "Noyau", "Ordres"]
+const PERMS := ["p:tour", "p:troupe", "p:engin", "p:repare"]
 const CYAN := Color(0.2, 0.9, 1.0)
 
 var partie: Partie
@@ -115,6 +116,7 @@ func _ready() -> void:
 		var b := bouton(ONGLETS[i], _onglet.bind(i), Vector2(108, 42))
 		b.toggle_mode = true
 		boite_onglets.add_child(b)
+	if OS.get_environment("LZ_ONGLET") != "": onglet = int(OS.get_environment("LZ_ONGLET"))
 	boite_cartes = HBoxContainer.new()
 	_ancre(boite_cartes, 0, 1, 1, 1, 256, -96, -340, -8)
 	boite_cartes.add_theme_constant_override("separation", 6)
@@ -253,6 +255,7 @@ func _liste(S: Sim, moi: int) -> Array:
 	if onglet == 0: return Sim.BUILD
 	if onglet == 1: return f.troops
 	if onglet == 2: return [f.moto, "char", "frelon", "mortier"]
+	if onglet == 4: return PERMS
 	return ["drone", "noyau2", "noyau3", "blindage", "surtension", "soutes"]
 
 func _maj_cartes(S: Sim, moi: int) -> void:
@@ -274,7 +277,7 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 			cartes["_pose"] = e
 		else:
 			for t in l:
-				var b := bouton("", partie.action.bind("carte", t), Vector2(122, 84))
+				var b := bouton("", partie.action.bind("carte", t), Vector2(150 if onglet == 4 else 122, 84))
 				b.add_theme_font_size_override("font_size", 15)
 				boite_cartes.add_child(b)
 				var x := bouton("–", partie.action.bind("annule_carte", t), Vector2(34, 30), Color(1.0, 0.4, 0.3))
@@ -295,6 +298,21 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 				var q: Dictionary = e.q[i]
 				nq[q.t] = nq.get(q.t, 0) + 1
 				if i == 0: pr[q.t] = maxf(pr.get(q.t, 0.0), 1.0 - q.l / q.m)
+	if onglet == 4:
+		var o: Dictionary = S.perm[moi] if moi < S.perm.size() else {"tour": 0, "troupe": false, "engin": false, "repare": false}
+		var f: Dictionary = Sim.FACTIONS[S.fac[moi]]
+		var txt := {
+			"p:tour": "3 tourelles\nautour de la base\n" + ("reste %d" % o.tour if o.tour > 0 else "appuie pour lancer"),
+			"p:troupe": "%s\nen continu\n%s" % [Sim.T[f.troops[0]].n, "OUI" if o.troupe else "non"],
+			"p:engin": "%s\nen continu\n%s" % [Sim.T[f.moto].n, "OUI" if o.engin else "non"],
+			"p:repare": "Réparer\ntout seul\n%s" % ("OUI" if o.repare else "non")}
+		var on := {"p:tour": o.tour > 0, "p:troupe": o.troupe, "p:engin": o.engin, "p:repare": o.repare}
+		for t in cartes:
+			var b: Button = cartes[t][0]
+			b.text = txt[t]
+			b.modulate = Color(0.6, 1.0, 0.7) if on[t] else Color(1, 1, 1, 1)
+			(cartes[t][1] as Button).visible = false
+		return
 	for t in cartes:
 		var b: Button = cartes[t][0]
 		var d := Sim.def(t)

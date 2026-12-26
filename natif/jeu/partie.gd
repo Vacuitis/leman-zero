@@ -1013,6 +1013,8 @@ func _evenement(q: Dictionary) -> void:
 		elif _vu(q.x, q.y): etincelles(monde.w(q.x, q.y, 1.5), Color(1, 0.2, 0.1), 20, 6.0)
 	elif k == "fixed":
 		if q.s == moi: hud.dit(Sim.T[q.t].n + " remis en état")
+	elif k == "perm":
+		if q.s == moi: hud.dit("Tourelle posée sur ordre permanent" + (" (reste %d)" % q.n if q.n > 0 else ", ordre terminé"))
 	elif k == "respawn":
 		if q.s == moi:
 			hud.dit("Le commando est de retour à la base", true)
@@ -1385,7 +1387,9 @@ func action(k: String, arg = null) -> void:
 			ordre(func() -> void: S.sell(moi, b))
 		"carte":
 			var t: String = arg
-			if Sim.T.has(t) and Sim.T[t].b == 1:
+			if t.begins_with("p:"):
+				ordre(func() -> void: S.ordre_perm(moi, t.substr(2)))
+			elif Sim.T.has(t) and Sim.T[t].b == 1:
 				mode = "pose"
 				pose_t = t
 				pose_ok = "…"

@@ -148,6 +148,7 @@ var terrain_change := false
 var pois: Array = []
 var duel = null
 var sab_fait: Array = []
+var perm: Array = []                 # ordres permanents par camp : {tour, troupe, engin, repare}
 var resp: Array = []
 var cap_t: Array = []
 const CAPA := {"crazy": {"n": "Leurre", "d": 10.0}, "priest": {"n": "Invisible", "d": 8.0}, "tough": {"n": "Blindage", "d": 6.0}, "yakuza": {"n": "Sprint", "d": 6.0}}
@@ -364,7 +365,7 @@ func gen_map() -> void:
 	fields = f2
 
 # ---------- sauvegarde ----------
-const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech"]
+const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech", "perm"]
 var graine := 1
 
 # Tout l'état de la partie, en un bloc d'octets à écrire dans un fichier.
@@ -415,6 +416,7 @@ static func create(o: Dictionary) -> Sim:
 		S.st.append({"kill": 0, "lost": 0, "lum": 0.0, "made": 0, "razed": 0})
 		S.ai.append(null)
 		S.sab_fait.append(0)
+		S.perm.append({"tour": 0, "troupe": false, "engin": false, "repare": false})
 		S.resp.append(0.0)
 		S.cap_t.append(20.0)
 		S.res.append(int((130 if S.n == 2 else RES + (S.n - 2) * 50) * S.ech * S.ech))
@@ -1156,6 +1158,36 @@ func rally(s: int, id: int, x: float, y: float) -> void:
 		b.ry = y
 		b.rxy = true
 
+# Ordres permanents du joueur, exécutés une fois par seconde dès que les moyens le permettent.
+func _perm(s: int) -> void:
+	var o: Dictionary = perm[s]
+	var me = null
+	var file_c := 0
+	var file_u := 0
+	for e in ents:
+		if e.s != s or not e.isb or e.hp <= 0: continue
+		if e.t == "noyau": me = e
+		elif e.t == "caserne": file_c += e.q.size()
+		elif e.t == "usine": file_u += e.q.size()
+		if o.repare and e.prog >= 1 and not e.rep and e.hp < e.mhp * 0.75: e.rep = true
+	if me == null: return
+	if o.tour > 0 and why_not(s, "tourelle") == "" and money[s] >= T["tourelle"].cost:
+		var a := rnd() * TAU
+		var p = spot(s, "tourelle", me.x + cos(a) * 6.0, me.y + sin(a) * 6.0, 4, false)
+		if p != null and place(s, "tourelle", p.x, p.y) == "":
+			o.tour -= 1
+			ev.append({"k": "perm", "s": s, "q": "tour", "n": o.tour})
+		return
+	var f: Dictionary = FACTIONS[fac[s]]
+	if o.troupe and file_c == 0 and money[s] >= T[f.troops[0]].cost + 150: train(s, f.troops[0])
+	if o.engin and file_u == 0 and money[s] >= T[f.moto].cost + 300: train(s, f.moto)
+
+func ordre_perm(s: int, quoi: String) -> void:
+	if s >= perm.size(): return
+	var o: Dictionary = perm[s]
+	if quoi == "tour": o.tour = 0 if o.tour > 0 else 3
+	else: o[quoi] = not o[quoi]
+
 func repair(s: int, id: int) -> void:
 	var b = map.get(id)
 	if b != null and b.s == s and b.isb: b.rep = not b.rep
@@ -1331,6 +1363,9 @@ func tide() -> void:
 func step() -> void:
 	tick += 1
 	t += DT
+	if tick % 20 == 0:
+		for s in mini(n, perm.size()):
+			if dead[s] == 0 and auto[s] == "": _perm(s)
 	if ev.size() > 800: ev = ev.slice(400)
 	if tide_at > 0:
 		if tick == roundi((tide_at - 25) / DT): ev.append({"k": "tidewarn"})
