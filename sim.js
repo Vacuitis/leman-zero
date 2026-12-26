@@ -19,8 +19,8 @@ const T = {
   // commando unique de chaque faction : un seul exemplaire à la fois
   explo:     { n: 'Explorateur', at: 'noyau', uniq: 1, hp: 650, sp: 3.7, cost: 350, time: 14, sight: 12, arm: 'inf', r: 0.3, cls: 'h', w: 'pist', dmg: 9, cd: 0.3, range: 5.2, air: 1, run: 1, regen: 0.04, d: 'Commando unique. Rapide, résistant, voit loin, se soigne seul. Pirate un bâtiment ennemi affaibli (sous 35 %) en restant 5 s à côté.' },
   // infanterie de base, propre à chaque faction
-  chaineur:  { n: 'Enchaîné', at: 'caserne', hp: 115, sp: 2.7, cost: 70, time: 5, sight: 7, arm: 'inf', r: 0.24, cls: 'g', w: 'chain', dmg: 13, cd: 0.6, range: 1.0, d: 'Motard à crête qui fouette à la chaîne électrifiée. Rapide, redoutable au contact, ne touche pas les volants.' },
-  acolyte:   { n: 'Acolyte', at: 'caserne', hp: 50, sp: 1.9, cost: 100, time: 5, sight: 8, arm: 'inf', r: 0.24, cls: 'g', w: 'bolt', dmg: 8, cd: 0.7, range: 5.6, air: 1, d: 'Mage masqué aux yeux bleus. Tire des éclairs de loin, fragile au contact.' },
+  chaineur:  { n: 'Enchaîné', at: 'caserne', hp: 105, sp: 2.7, cost: 80, time: 5, sight: 7, arm: 'inf', r: 0.24, cls: 'g', w: 'chain', dmg: 13, cd: 0.6, range: 1.0, d: 'Motard à crête qui fouette à la chaîne électrifiée. Rapide, redoutable au contact, ne touche pas les volants.' },
+  acolyte:   { n: 'Acolyte', at: 'caserne', hp: 60, sp: 1.9, cost: 100, time: 5, sight: 8, arm: 'inf', r: 0.24, cls: 'g', w: 'bolt', dmg: 11, cd: 0.7, range: 5.6, air: 1, d: 'Mage masqué aux yeux bleus. Tire des éclairs de loin, fragile au contact.' },
   cogneur:   { n: 'Cogneur', at: 'caserne', hp: 170, sp: 1.9, cost: 100, time: 6, sight: 7, arm: 'inf', r: 0.28, cls: 'g', w: 'bat', dmg: 21, cd: 0.9, range: 1.0, d: 'Colosse tatoué de métal, armé d’une batte. Encaisse beaucoup et défonce véhicules et bâtiments.' },
   kobun:     { n: 'Kobun', at: 'caserne', hp: 65, sp: 2.3, cost: 80, time: 5, sight: 7, arm: 'inf', r: 0.24, cls: 'g', w: 'pist', dmg: 5, cd: 0.28, range: 4.3, air: 1, d: 'Homme de main tatoué, un pistolet dans chaque main. Vif, bon contre infanterie et volants.' },
   percerail: { n: 'Percerail', at: 'caserne', hp: 58, sp: 1.8, cost: 140, time: 8, sight: 7, arm: 'inf', r: 0.24, cls: 'g', w: 'rail', dmg: 28, cd: 1.8, range: 6, air: 1, d: 'Robot bipède au canon électromagnétique. Tueur de chars, fragile.' },
@@ -31,7 +31,7 @@ const T = {
   lame:      { n: 'Lame fantôme', at: 'caserne', hp: 100, sp: 3.3, cost: 260, time: 12, sight: 8, arm: 'inf', r: 0.24, cls: 'g', w: 'kat', dmg: 36, cd: 0.6, range: 1.0, req: 'labo', d: 'Assassin au katana, le plus rapide à pied. Découpe l’infanterie et les récolteurs.' },
   moto:      { n: 'Moto Ion', pp: 2, at: 'usine', hp: 140, sp: 4.4, cost: 190, time: 9, sight: 9, arm: 'veh', r: 0.36, cls: 'h', w: 'arc', dmg: 11, cd: 0.5, range: 3.8, air: 1, run: 1, d: 'Moto électrique à sustentation : très rapide, traverse l’eau, tire en roulant. Chasse les drones. Occupe 2 places.' },
   char:      { n: 'Mastodonte', pp: 3, at: 'usine', hp: 500, sp: 1.6, cost: 480, time: 16, sight: 7, arm: 'veh', r: 0.55, cls: 'g', w: 'can', dmg: 42, cd: 1.6, range: 5, tur: 1, run: 1, d: 'Char lourd. Encaisse et perce, mais ne vise pas les volants. Occupe 3 places.' },
-  flammeuse: { n: 'Cracheuse', pp: 2, at: 'usine', hp: 175, sp: 4.2, cost: 200, time: 10, sight: 8, arm: 'veh', r: 0.36, cls: 'h', w: 'flam', dmg: 15, cd: 0.4, range: 2.6, aoe: 1.1, run: 1, d: 'Moto qui crache des flammes : brûle tout ce qui est groupé devant elle, infanterie et bâtiments en tête. Occupe 2 places.' },
+  flammeuse: { n: 'Cracheuse', pp: 2, at: 'usine', hp: 175, sp: 4.2, cost: 200, time: 10, sight: 8, arm: 'veh', r: 0.36, cls: 'h', w: 'flam', dmg: 13, cd: 0.4, range: 2.6, aoe: 1.1, run: 1, d: 'Moto qui crache des flammes : brûle tout ce qui est groupé devant elle, infanterie et bâtiments en tête. Occupe 2 places.' },
   frelon:    { n: 'Frelon', pp: 2, at: 'usine', hp: 170, sp: 3.2, cost: 380, time: 15, sight: 9, arm: 'air', r: 0.45, cls: 'a', w: 'mis', dmg: 24, cd: 1.3, range: 4.2, air: 1, run: 1, d: 'Drone de combat volant. Ignore le relief, craint riveteurs et tourelles. Occupe 2 places.' },
   mortier:   { n: 'Mortier plasma', pp: 3, at: 'usine', hp: 180, sp: 1.4, cost: 450, time: 18, sight: 7, arm: 'veh', r: 0.5, cls: 'g', w: 'pla', dmg: 62, cd: 4, range: 9.5, min: 2.5, splash: 1.7, req: 'labo', d: 'Artillerie de siège à très longue portée. À escorter. Occupe 3 places.' },
 };
@@ -61,8 +61,8 @@ const MULT = {
   ham:  { inf: 1,   veh: 1.3,  bld: 1.5,  air: 0 },
 };
 const FACTIONS = {
-  crazy:  { n: 'The Crazy', c: 'Vert acide', sp: 1.1, hp: 1, bonus: 'Unités 10 % plus rapides', style: 'Motards à crête, chaînes électrifiées et motos lance-flammes.', troops: ['chaineur', 'percerail', 'dynamo'], moto: 'flammeuse' },
-  priest: { n: 'The Priests', c: 'Bleu', sp: 1, hp: 1, mk: 1.08, bonus: 'Production 8 % plus rapide', style: 'Mages technologiques aux masques de métal et aux yeux bleus.', troops: ['acolyte', 'percerail', 'pirate'], moto: 'moto' },
+  crazy:  { n: 'The Crazy', c: 'Vert acide', sp: 1.07, hp: 1, bonus: 'Unités 7 % plus rapides', style: 'Motards à crête, chaînes électrifiées et motos lance-flammes.', troops: ['chaineur', 'percerail', 'dynamo'], moto: 'flammeuse' },
+  priest: { n: 'The Priests', c: 'Bleu', sp: 1, hp: 1.05, mk: 1.15, bonus: 'Production 15 % plus rapide, unités 5 % plus résistantes', style: 'Mages technologiques aux masques de métal et aux yeux bleus.', troops: ['acolyte', 'percerail', 'pirate'], moto: 'moto' },
   tough:  { n: 'The Tough', c: 'Orange', sp: 1, hp: 1.1, bonus: 'Unités 10 % plus résistantes', style: 'Baraqués aux tatouages de métal, qui règlent tout à la batte.', troops: ['cogneur', 'percerail', 'colosse'], moto: 'moto' },
   yakuza: { n: 'The Yakuzas', c: 'Rouge', sp: 1, hp: 1, eco: 1.08, bonus: 'Récolte de lumen +8 %', style: 'Clan tatoué : pistoleros en costume et assassins au katana.', troops: ['kobun', 'percerail', 'lame'], moto: 'moto' },
 };
