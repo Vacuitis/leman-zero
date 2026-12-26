@@ -60,6 +60,10 @@ var t_mes := 0.0
 var n_mes := 0
 var ips := 60.0
 var portee_vue := 80.0
+var n_lent := 0
+var n_vite := 0
+var plafond_q := 2
+var t_montee := -100000
 var diag := ""
 var ips_min := 999.0
 var t_cpu := 0.0
@@ -1194,7 +1198,23 @@ func _mesure(dt: float) -> void:
 			t_gpu = lerpf(t_gpu, RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.3)
 			t_proc = lerpf(t_proc, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.3)
 			diag = "Mesures : %d images/s (pire %d), qualité %s\njeu %.0f ms, préparation de l'image %.0f ms, carte graphique %.0f ms\n%d objets, %d appels, règles %.0f ms" % [roundi(ips), roundi(ips_min), ["basse", "moyenne", "haute"][qualite], t_proc, t_cpu, t_gpu, int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), pas_ms]
-		if auto_q and Engine.get_frames_drawn() > 300 and ips < 38.0 and qualite > 0: regle_qualite(qualite - 1)
+		# Qualité automatique : on baisse après 3 secondes de suite sous 38 images/s (un à-coup isolé ne compte pas),
+		# on retente le cran du dessus après 20 secondes très fluides, et on y renonce s'il a déjà échoué.
+		if auto_q and not pause and Engine.get_frames_drawn() > 300:
+			if ips < 38.0:
+				n_lent += 1
+				n_vite = 0
+				if n_lent >= 3 and qualite > 0:
+					if Time.get_ticks_msec() - t_montee < 30000: plafond_q = qualite - 1
+					regle_qualite(qualite - 1)
+					n_lent = 0
+			else:
+				n_lent = 0
+				n_vite = n_vite + 1 if ips > 57.0 else 0
+				if n_vite >= 20 and qualite < plafond_q:
+					regle_qualite(qualite + 1)
+					t_montee = Time.get_ticks_msec()
+					n_vite = 0
 		t_mes = 0.0
 		n_mes = 0
 		hud_sale = true
