@@ -1045,6 +1045,133 @@ func rayon(de: Vector3, vers: Vector3, col: Color, ep := 0.09, duree := 0.16) ->
 	t.tween_callback(m.queue_free)
 	etincelles(vers, col, 6, 4.0)
 
+# ---------- effets d'armes propres aux factions ----------
+func _mat_add(col: Color, force := 8.0) -> StandardMaterial3D:
+	var k := "add%s%.1f" % [col.to_html(), force]
+	if not mats.has(k):
+		var m: StandardMaterial3D = mat_neon(col, force).duplicate()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mats[k] = m
+	return mats[k]
+
+# Éclair en zigzag : un ruban brisé, cœur blanc et halo de couleur, qui tressaute puis s'éteint.
+func foudre(de: Vector3, vers: Vector3, col: Color, ep := 0.11, duree := 0.2) -> void:
+	var d := de.distance_to(vers)
+	if d < 0.3: return
+	var axe := (vers - de) / d
+	var cote := axe.cross(Vector3.UP)
+	if cote.length() < 0.01: cote = Vector3.RIGHT
+	cote = cote.normalized()
+	var n := clampi(int(d / 0.7), 3, 9)
+	var pts: Array = [de]
+	for i in range(1, n):
+		var k := float(i) / n
+		pts.append(de.lerp(vers, k) + cote * randf_range(-0.38, 0.38) + Vector3(0, randf_range(-0.2, 0.3), 0))
+	pts.append(vers)
+	var im := ImmediateMesh.new()
+	for passe in 2:
+		var l: float = ep * (2.6 if passe == 0 else 0.9)
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _mat_add(col if passe == 0 else Color(0.92, 0.96, 1.0), 7.0 if passe == 0 else 11.0))
+		for q in pts:
+			im.surface_add_vertex((q as Vector3) + cote * l + Vector3(0, l * 0.5, 0))
+			im.surface_add_vertex((q as Vector3) - cote * l - Vector3(0, l * 0.5, 0))
+		im.surface_end()
+	var m := MeshInstance3D.new()
+	m.mesh = im
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	var t := create_tween().bind_node(m)
+	t.tween_interval(duree * 0.35)
+	t.tween_callback(func() -> void: m.visible = false)
+	t.tween_interval(duree * 0.15)
+	t.tween_callback(func() -> void: m.visible = true)
+	t.tween_interval(duree * 0.5)
+	t.tween_callback(m.queue_free)
+	etincelles(vers, col.lerp(Color.WHITE, 0.4), 7, 4.5)
+
+var _boule: SphereMesh
+func _sphere() -> SphereMesh:
+	if _boule == null:
+		_boule = SphereMesh.new()
+		_boule.radius = 0.5
+		_boule.height = 1.0
+		_boule.radial_segments = 10
+		_boule.rings = 5
+	return _boule
+
+# Orbe d'énergie des Priests : une boule lumineuse et sa traîne, qui éclate en anneau à l'arrivée.
+func orbe(de: Vector3, vers: Vector3, col: Color, taille := 0.34, vitesse := 26.0) -> void:
+	var r := Node3D.new()
+	r.position = de
+	add_child(r)
+	var c := forme(r, _sphere(), Vector3.ZERO, _mat_add(Color(0.9, 0.97, 1.0), 11.0), false)
+	c.scale = Vector3.ONE * taille
+	var h := forme(r, _sphere(), Vector3.ZERO, _mat_add(col, 6.0), false)
+	h.scale = Vector3.ONE * taille * 2.1
+	if de.distance_to(vers) > 0.1:
+		r.look_at(vers, Vector3.UP)
+		var tr := forme(r, _sphere(), Vector3(0, 0, taille * 2.2), _mat_add(col, 5.0), false)
+		tr.scale = Vector3(taille * 0.9, taille * 0.9, taille * 5.0)
+	var t := create_tween().bind_node(r)
+	t.tween_property(r, "position", vers, de.distance_to(vers) / vitesse)
+	t.tween_callback(func() -> void:
+		r.queue_free()
+		onde(vers, col, taille * 3.2, 0.28)
+		etincelles(vers, col, 8, 4.0))
+
+# Anneau qui s'ouvre à plat (impact, onde de choc).
+func onde(p: Vector3, col: Color, rayon: float, duree := 0.35, debout := false) -> void:
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.84
+	tm.outer_radius = 1.0
+	tm.rings = 20
+	tm.ring_segments = 4
+	var o := forme(self, tm, p, _mat_add(col, 8.0), false)
+	o.scale = Vector3(0.15, 0.4, 0.15) * rayon
+	if debout: o.rotation.x = PI / 2
+	var t := create_tween().bind_node(o).set_parallel()
+	t.tween_property(o, "scale", Vector3(1, 0.25, 1) * rayon, duree).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.chain().tween_property(o, "scale", Vector3(1.1, 0.0, 1.1) * rayon, duree * 0.4)
+	t.chain().tween_callback(o.queue_free)
+
+# Jet de flammes : des bouffées qui grossissent en avançant, jaune au départ, rouge au bout.
+func flammes(de: Vector3, vers: Vector3) -> void:
+	var cols := [Color(1.0, 0.85, 0.35), Color(1.0, 0.55, 0.12), Color(1.0, 0.3, 0.06), Color(0.8, 0.14, 0.03)]
+	for i in 4:
+		var b := forme(self, _sphere(), de, _mat_add(cols[i], 7.0 - i), false)
+		b.scale = Vector3.ONE * 0.2
+		b.visible = false
+		var k := 0.35 + 0.22 * i
+		var but := de.lerp(vers, k) + Vector3(randf_range(-0.25, 0.25), 0.15 * i, randf_range(-0.25, 0.25))
+		var t := create_tween().bind_node(b)
+		t.tween_interval(0.04 * i)
+		t.tween_callback(func() -> void: b.visible = true)
+		t.set_parallel()
+		t.tween_property(b, "position", but, 0.3)
+		t.tween_property(b, "scale", Vector3.ONE * (0.6 + 0.35 * i), 0.3).set_ease(Tween.EASE_OUT)
+		t.set_parallel(false)
+		t.tween_property(b, "scale", Vector3.ONE * 0.05, 0.14)
+		t.tween_callback(b.queue_free)
+	eclair(vers, Color(1.0, 0.5, 0.1), 5.0, 2.5, 0.2)
+
+# Coup de lame : un croissant clair qui balaie la cible.
+func taillade(p: Vector3, col: Color, sens: float) -> void:
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.66
+	tm.outer_radius = 1.0
+	tm.rings = 16
+	tm.ring_segments = 4
+	var o := forme(self, tm, p + Vector3(0, 0.3, 0), _mat_add(col.lerp(Color.WHITE, 0.6), 10.0), false)
+	o.rotation = Vector3(1.15, sens, 0.5)
+	o.scale = Vector3(1.0, 0.2, 0.3)
+	var t := create_tween().bind_node(o).set_parallel()
+	t.tween_property(o, "rotation:y", sens + 2.4, 0.16)
+	t.tween_property(o, "scale", Vector3(1.4, 0.16, 0.36), 0.16)
+	t.chain().tween_property(o, "scale", Vector3(1.3, 0.0, 0.0), 0.07)
+	t.chain().tween_callback(o.queue_free)
+
 func explosion(p: Vector3, taille := 1.0) -> void:
 	if sons != null: sons.joue("explosion" if taille > 0.8 else "impact", p, 2.0 if taille > 1.4 else 0.0, 0.12)
 	eclair(p + Vector3(0, 1.5, 0), Color(1.0, 0.6, 0.25), 12.0 * taille + 6.0, 10.0, 0.6)
@@ -1104,12 +1231,28 @@ func _evenement(q: Dictionary) -> void:
 		var w0: String = q.w
 		sons.joue("canon" if w0 in ["can", "mis", "pla"] else ("laser" if w0 in ["rail", "las", "volt", "bolt", "arc", "hack"] else ("choc" if w0 in ["bat", "chain", "kat", "flam", "ham"] else "tir")), de, -4.0)
 		var w: String = q.w
-		if w in MELEE: etincelles(vers, col, 5, 3.0)
-		elif w == "rail" or w == "las": rayon(de, vers, col.lerp(Color.WHITE, 0.4), 0.12 if w == "rail" else 0.08)
-		elif w == "volt" or w == "bolt" or w == "arc": rayon(de, vers, col.lerp(Color(0.6, 0.8, 1.0), 0.5), 0.06, 0.12)
-		elif w == "flam":
-			etincelles(de.lerp(vers, 0.5), Color(1.0, 0.45, 0.05), 14, 5.0)
-			eclair(vers, Color(1.0, 0.5, 0.1), 5.0, 2.5, 0.2)
+		var sol := monde.w(q.x2, q.y2, 0.25)
+		if w == "chain":      # chaîne électrifiée des Crazy
+			foudre(de, vers, Color(1.0, 0.75, 0.25), 0.07, 0.16)
+		elif w == "bat":      # batte des Tough : choc au sol
+			onde(sol, col.lerp(Color.WHITE, 0.3), 0.9, 0.22)
+			etincelles(vers, col, 6, 3.5)
+		elif w == "ham":      # masse du Colosse : grande onde de choc
+			onde(sol, col.lerp(Color.WHITE, 0.2), 2.3, 0.4)
+			onde(sol, Color(1.0, 0.9, 0.7), 1.3, 0.28)
+			etincelles(vers, col, 16, 6.0)
+		elif w == "kat":      # katana des Yakuzas
+			taillade(vers, col, atan2(q.x2 - q.x, q.y2 - q.y))
+			etincelles(vers, Color(1.0, 0.95, 0.9), 4, 3.0)
+		elif w == "rail":
+			rayon(de, vers, col.lerp(Color.WHITE, 0.4), 0.2, 0.22)
+			rayon(de, vers, Color(1, 1, 1), 0.07, 0.3)
+			onde(vers, col, 0.7, 0.2, true)
+		elif w == "las": rayon(de, vers, col.lerp(Color.WHITE, 0.4), 0.08)
+		elif w == "bolt": orbe(de, vers, Color(0.3, 0.65, 1.0))      # magie bleue des Priests
+		elif w == "volt": foudre(de, vers, Color(0.45, 0.7, 1.0), 0.13, 0.24)
+		elif w == "arc": foudre(de, vers, col.lerp(Color(0.6, 0.8, 1.0), 0.4), 0.08, 0.16)
+		elif w == "flam": flammes(de, vers)
 		elif w == "can" or w == "mis": tracer(de, vers, col, true, 45.0)
 		elif w == "pla": tracer(de + Vector3(0, 1.0, 0), vers, Color(0.7, 0.3, 1.0), true, 16.0)
 		elif w == "hack": rayon(de, vers, Color(0.7, 0.3, 1.0), 0.05, 0.3)
@@ -1755,6 +1898,18 @@ func _capture() -> void:
 		if a[0] == "bomb":
 			var cc := monde.case_de(cam.cible)
 			_bombardier(cc.x, cc.y)
+		elif a[0] == "fx":      # essai : tous les effets d'armes côte à côte, relancés en boucle
+			Engine.time_scale = 0.15      # au ralenti, sinon les effets sont plus brefs qu'une image d'essai
+			var tm := Timer.new()
+			tm.wait_time = 0.11
+			add_child(tm)
+			tm.timeout.connect(func() -> void:
+				var cc := monde.case_de(cam.cible)
+				var noms := ["chain", "bat", "ham", "kat", "rail", "bolt", "volt", "arc", "flam"]
+				for i in noms.size():
+					var x: float = cc.x - 8.0 + i * 2.0
+					_evenement({"k": "shot", "w": noms[i], "s": i % S.n, "id": 0, "t": "char", "x": x, "y": cc.y + 2.0, "x2": x + 0.4, "y2": cc.y - (1.0 if noms[i] in MELEE else 2.2), "id2": 0, "a2": 0, "b2": 0}))
+			tm.start()
 		elif a[0] == "duel":
 			S.duel = {"s": moi, "poi": 0, "ids": S.ents.filter(func(e): return e.s == moi and not e.isb and e.t != "drone").map(func(e): return e.id)}
 		elif a[0] == "t": tactique._tape(Vector2(float(a[1]), float(a[2])))
