@@ -317,6 +317,7 @@ func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap 
 	piv.rotation.y = cap
 	# un peu assombri : sous la lumière forte du jeu, les textures claires sortaient délavées
 	_teinte(src, Color(0.10, 0.10, 0.16), 0.38, _cache_teinte("bat"))
+	_vif(src, 0.3)
 	parent.add_child(piv)
 	return bo.size * e
 
@@ -556,6 +557,7 @@ func _unite(t: String, s: int, couleur = null) -> Dictionary:
 		f.humain = true
 		f.haut = 1.9 * e
 		if t == "percerail": _teinte(m, col, 0.45, _cache_teinte("pr" + fac))
+	_vif(m)
 	_ombres(m, qualite >= 2 or not f.humain)
 	r.add_child(m)
 	f.corps = m
@@ -571,6 +573,25 @@ func _unite(t: String, s: int, couleur = null) -> Dictionary:
 		for k in ["move", "idle"]:
 			if f.clips[k] != "": ap.get_animation(f.clips[k]).loop_mode = Animation.LOOP_LINEAR
 	return f
+
+# Ravive un modèle fabriqué : ses propres couleurs éclairent un peu (elles sortaient pâles sous la pluie et la nuit).
+var _vifs := {}
+func _vif(n: Node, force := 0.45) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m0 := mi.get_surface_override_material(i)
+			if m0 == null: m0 = mi.mesh.surface_get_material(i)
+			if m0 is StandardMaterial3D and (m0 as StandardMaterial3D).albedo_texture != null:
+				if not _vifs.has(m0):
+					var d: StandardMaterial3D = m0.duplicate()
+					d.emission_enabled = true
+					d.emission = Color.BLACK       # seule la texture éclaire : une couleur blanche ici blanchirait tout
+					d.emission_texture = d.albedo_texture
+					d.emission_energy_multiplier = force
+					_vifs[m0] = d
+				mi.set_surface_override_material(i, _vifs[m0])
+	for c in n.get_children(): _vif(c, force)
 
 var _teintes := {}
 func _cache_teinte(k: String) -> Dictionary:

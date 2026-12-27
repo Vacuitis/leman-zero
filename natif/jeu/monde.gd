@@ -108,7 +108,7 @@ func _ambiance() -> void:
 	env.fog_sky_affect = 0.5
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 1.22
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
