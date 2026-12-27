@@ -7,15 +7,20 @@ const Q := "res://tiers/quaternius/"
 const TPS := "res://tiers/tps/"
 const COUL := {"crazy": Color(1.0, 0.45, 0.08), "priest": Color(0.2, 0.6, 1.0), "tough": Color(0.45, 1.0, 0.2), "yakuza": Color(1.0, 0.15, 0.6)}
 const HUMAIN := {"crazy": "Punk", "priest": "Swat", "tough": "Worker", "yakuza": "Suit"}
+const MESHY := "res://tiers/meshy/"
 const MELEE := ["chain", "bat", "kat", "ham"]
 # Modèles des engins : fichier, longueur en mètres, correction de cap, hauteur de vol.
 const ENGINS := {
-	"drone": ["v/Rover_2.glb", 1.7, 0.0, 0.0],
-	"moto": ["v/Enemy_2Legs_Gun.glb", 1.7, 0.0, 0.0],
-	"flammeuse": ["v/Enemy_2Legs_Gun.glb", 1.7, 0.0, 0.0],
-	"frelon": ["v/Enemy_Flying_Gun.glb", 2.4, 0.0, 3.2],
-	"mortier": ["v/Tank4.glb", 2.9, PI / 2, 0.0],
+	"drone": ["drone", 2.0, PI / 2, 0.0],
+	"moto": ["moto", 1.9, PI / 2, 0.0],
+	"flammeuse": ["flammeuse", 2.1, PI / 2, 0.0],
+	"frelon": ["frelon", 2.6, 0.0, 3.2],
+	"mortier": ["mortier", 3.0, PI / 2, 0.0],
+	"char": ["char", 3.3, PI / 2, 0.0],
+	"gardien": ["gardien", 3.6, 0.0, 0.0],
+	"sentinelle": ["sentinelle", 1.7, 0.0, 1.3],
 }
+const SANS_TEINTE := ["flammeuse", "gardien", "sentinelle"]
 
 var S: Sim
 var monde: Monde
@@ -297,6 +302,29 @@ func _conteneur(parent: Node3D, nom: String, longueur: float, pos: Vector3, lace
 	parent.add_child(n)
 	return tz * e
 
+# Pose un modèle fabriqué (tiers/meshy) centré, au sol, à la largeur voulue. `enfonce` : part de la hauteur enterrée (dalle du modèle).
+func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap := 0.0, enfonce := 0.0) -> Vector3:
+	var src: Node3D = (load(MESHY + nom + ".glb") as PackedScene).instantiate()
+	var acc0: Array = []
+	_boite_aabb(src, Transform3D(), acc0)
+	var bo: AABB = acc0[0]
+	var e := largeur / maxf(bo.size.x, bo.size.z)
+	var piv := Node3D.new()
+	src.scale = Vector3.ONE * e
+	src.position = Vector3(-bo.get_center().x * e, -bo.position.y * e - bo.size.y * e * enfonce, -bo.get_center().z * e)
+	piv.add_child(src)
+	piv.position = p
+	piv.rotation.y = cap
+	# un peu assombri : sous la lumière forte du jeu, les textures claires sortaient délavées
+	_teinte(src, Color(0.10, 0.10, 0.16), 0.38, _cache_teinte("bat"))
+	parent.add_child(piv)
+	return bo.size * e
+
+func _faction_de(col: Color) -> String:
+	for k in COUL:
+		if (COUL[k] as Color).is_equal_approx(col): return k
+	return "crazy"
+
 func _batiment(t: String, col: Color) -> Dictionary:
 	var r := Node3D.new()
 	var corps := Node3D.new()
@@ -306,6 +334,7 @@ func _batiment(t: String, col: Color) -> Dictionary:
 	var neon := mat_neon(col, 4.0)
 	var z: int = Sim.T[t].size
 	var L := z * E
+	var fac_b := _faction_de(col)
 	# dalle de fondation, liseré aux couleurs du camp
 	boite(corps, Vector3(L * 0.96, 0.24, L * 0.96), Vector3(0, 0.06, 0), mat_metal(Color(0.10, 0.11, 0.15)), false)
 	for k in 4:
@@ -314,22 +343,7 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		b.rotation.y = a
 		f.neons.append(b)
 	if t == "noyau":
-		# Réacteur fondu d'avance en un seul objet (30 appels de dessin au lieu de 647) : voir outils/fond_noyau.gd.
-		var noyau := Node3D.new()
-		var nm := MeshInstance3D.new()
-		nm.mesh = load("res://jeu/noyau_fondu.res")
-		noyau.add_child(nm)
-		var a := AABB(Vector3(-52.80641, -31.1938, -52.85908), Vector3(96.5502, 51.52205, 107.1602))   # boîte du modèle d'origine, pour garder la même taille
-		var e := 7.4 / maxf(a.size.x, a.size.z)
-		noyau.scale = Vector3.ONE * e
-		noyau.position = Vector3(-a.get_center().x * e, -a.position.y * e - 3.2 * e, -a.get_center().z * e)
-		_sans_collision(noyau)
-		corps.add_child(noyau)
-		# Le réacteur pèse 384 000 triangles : pas d'ombre détaillée (un simple cylindre la remplace) et détail réduit plus tôt.
-		_ombres(noyau, false)
-		_detail(noyau, 0.3)
-		var om := cyl(corps, 3.3, 5.0, Vector3(0, 2.5, 0), mat_neon(col, 1.0), 2.4, true)
-		om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var tn := _meshy(corps, "noyau_" + fac_b, L * 0.98, Vector3(0, 0.1, 0), 0.0, 0.02)
 		lampe(corps, Vector3(0, 2.5, 0), Monde.CYAN, 14.0, 4.5)
 		lampe(corps, Vector3(0, 6.0, 0), col, 13.0, 2.5)
 		for k in 4: mat_lumineux(corps, Vector3(cos(k * PI / 2 + PI / 4), 0, sin(k * PI / 2 + PI / 4)) * L * 0.66 + Vector3(0, 0.15, 0), col, 4.6)
@@ -339,34 +353,22 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		mf.albedo_color = Color(col.r, col.g, col.b, 0.3)
 		var fa := cyl(corps, 0.16, 40.0, Vector3(0, 22, 0), mf, 0.05, false)
 		f.neons.append(fa)
-		f.haut = 6.0
+		f.haut = tn.y + 0.8
 	elif t == "caserne":
-		var tz := _conteneur(corps, "prop_container2", L * 0.92, Vector3(0, 0.15, -0.75), 0)
-		_conteneur(corps, "prop_container3", L * 0.92, Vector3(0, 0.15, 0.75), 0)
-		_conteneur(corps, "prop_container4bare1", L * 0.7, Vector3(0, 0.15 + tz.y, 0), PI / 2)
-		f.neons.append(boite(corps, Vector3(L * 0.8, 0.08, 0.08), Vector3(0, tz.y + 0.2, 1.52), neon, false))
-		f.neons.append(enseigne(corps, "CASERNE", Vector3(0, tz.y * 2 + 0.9, 0), col, 90))
+		var tz := _meshy(corps, "caserne_" + fac_b, L * 0.96, Vector3(0, 0.1, 0), 0.0, 0.02)
+		f.neons.append(enseigne(corps, "CASERNE", Vector3(0, tz.y + 0.9, 0), col, 90))
 		lampe(corps, Vector3(0, 2.6, 2.4), col, 9.0, 2.6)
 		mat_lumineux(corps, Vector3(-L * 0.44, 0.15, L * 0.44), col)
 		mat_lumineux(corps, Vector3(L * 0.44, 0.15, L * 0.44), col)
-		f.haut = tz.y * 2 + 1.6
+		f.haut = tz.y + 1.6
 	elif t == "usine":
-		var tz := _conteneur(corps, "prop_container4topbottom", L * 0.9, Vector3(-1.4, 0.15, 0), PI / 2)
-		_conteneur(corps, "prop_container2", L * 0.9, Vector3(1.4, 0.15, 0), PI / 2)
-		_conteneur(corps, "prop_container3", L * 0.8, Vector3(0, 0.15 + tz.y, -0.6), 0)
-		for k in 2:
-			cyl(corps, 0.38, 3.4, Vector3(-1.6 + k * 1.1, tz.y + 1.8, 1.7), metal, 0.3)
-			f.neons.append(cyl(corps, 0.41, 0.12, Vector3(-1.6 + k * 1.1, tz.y + 3.2, 1.7), neon, -1.0, false))
-		f.neons.append(boite(corps, Vector3(0.08, 0.08, L * 0.8), Vector3(2.75, 1.4, 0), neon, false))
-		f.neons.append(boite(corps, Vector3(0.08, 0.08, L * 0.8), Vector3(-2.75, 1.4, 0), neon, false))
-		f.neons.append(enseigne(corps, "USINE", Vector3(0.8, tz.y * 2 + 1.0, -0.6), col, 110))
+		var tz := _meshy(corps, "usine_" + fac_b, L * 0.96, Vector3(0, 0.1, 0), 0.0, 0.02)
+		f.neons.append(enseigne(corps, "USINE", Vector3(0, tz.y + 1.0, 0), col, 110))
 		lampe(corps, Vector3(0, 3.2, 3.2), col, 11.0, 3.0)
 		mat_lumineux(corps, Vector3(-L * 0.46, 0.15, L * 0.46), col, 4.2)
 		mat_lumineux(corps, Vector3(L * 0.46, 0.15, L * 0.46), col, 4.2)
 		mat_lumineux(corps, Vector3(L * 0.46, 0.15, -L * 0.46), col, 4.2)
-		fumee(corps, Vector3(-1.6, tz.y + 3.8, 1.7), Color(0.75, 0.7, 0.85))
-		fumee(corps, Vector3(-0.5, tz.y + 3.8, 1.7), Color(0.75, 0.7, 0.85))
-		f.haut = tz.y * 2 + 2.6
+		f.haut = tz.y + 1.8
 	elif t == "raffinerie":
 		var cy := mat_neon(Monde.CYAN, 3.5)
 		for k in 3:
@@ -387,16 +389,8 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		f.haut = 5.4
 	elif t == "tourelle":
 		cyl(corps, 0.62, 1.0, Vector3(0, 0.6, 0), metal, 0.48)
-		var src: Node3D = (load(Q + "v/Turret_GunDouble.glb") as PackedScene).instantiate()
-		var acc0: Array = []
-		_boite_aabb(src, Transform3D(), acc0)
-		var bo: AABB = acc0[0]
-		var e := 2.3 / maxf(bo.size.x, bo.size.z)
-		src.scale = Vector3.ONE * e
-		src.position = Vector3(-bo.get_center().x * e, 1.1 - bo.position.y * e, -bo.get_center().z * e)
-		corps.add_child(src)
-		_teinte(src, col, 0.25, _cache_teinte("t" + col.to_html()))
-		var tete: Node3D = _nomme(src, "Top")
+		_meshy(corps, "tourelle", 2.2, Vector3(0, 1.05, 0))
+		var tete: Node3D = corps.get_child(corps.get_child_count() - 1)
 		f.neons.append(cyl(corps, 0.66, 0.08, Vector3(0, 1.05, 0), neon, -1.0, false))
 		f.tour = tete
 		f.haut = 2.6
@@ -526,14 +520,14 @@ func _arme(t: String, col: Color) -> Node3D:
 func _unite(t: String, s: int, couleur = null) -> Dictionary:
 	var fac: String = S.fac[s]
 	var col: Color = COUL[fac] if couleur == null else couleur
-	var d: Dictionary = Sim.T[t]
+	var d: Dictionary = Sim.T.get(t, Sim.T["char"])
 	var r := Node3D.new()
 	var f := {"n": r, "corps": null, "tour": null, "haut": 1.8, "vol": 0.0, "ap": null, "clips": {}, "humain": false}
 	var m: Node3D
 	var ap: AnimationPlayer = null
 	if ENGINS.has(t):
 		var g: Array = ENGINS[t]
-		m = (load(Q + g[0]) as PackedScene).instantiate()
+		m = (load(MESHY + g[0] + ".glb") as PackedScene).instantiate()
 		var acc0: Array = []
 		_boite_aabb(m, Transform3D(), acc0)
 		var a: AABB = acc0[0]
@@ -547,47 +541,21 @@ func _unite(t: String, s: int, couleur = null) -> Dictionary:
 		f.vol = g[3]
 		f.haut = a.size.y * e + 0.3
 		ap = _trouve(m, "AnimationPlayer")
-		if t == "flammeuse": _teinte(m, Color(1.0, 0.35, 0.05), 0.45, _cache_teinte("fl" + fac))
-		else: _teinte(m, col, 0.22 if couleur == null else 0.6, _cache_teinte("e" + col.to_html()))
-	elif t == "char":
-		m = (load(TPS + "enemies/red_robot/model/red_robot.glb") as PackedScene).instantiate()
-		m.scale = Vector3.ONE * 0.92
-		_teinte(m, col, 0.3 if couleur == null else 0.65, _cache_teinte("c" + col.to_html()))
-		ap = _trouve(m, "AnimationPlayer")
-		f.haut = 2.7
-	elif t == "explo":
-		m = (load(TPS + "player/model/player.glb") as PackedScene).instantiate()
-		m.scale = Vector3.ONE * 1.3
-		_teinte(m, col, 0.3, _cache_teinte("x" + fac))
-		ap = _trouve(m, "AnimationPlayer")
-		f.haut = 2.5
-		# Les clips de course de ce modèle déplacent eux-mêmes le personnage puis le ramènent au départ à chaque boucle
-		# (il semblait courir sur place puis sauter) : on coupe ce déplacement, le jeu s'en charge.
-		for nom in (ap as AnimationPlayer).get_animation_list():
-			var an: Animation = (ap as AnimationPlayer).get_animation(nom)
-			for i in an.get_track_count():
-				if an.track_get_type(i) == Animation.TYPE_POSITION_3D and str(an.track_get_path(i)).ends_with(":root"): an.track_set_enabled(i, false)
+		if not (t in SANS_TEINTE): _teinte(m, col, 0.3 if couleur == null else 0.6, _cache_teinte("e" + t + col.to_html()))
 	else:
-		m = (load(Q + HUMAIN[fac] + ".glb") as PackedScene).instantiate()
+		# Personnages fabriqués pour le jeu (un maillage, un matériau texturé), animés par la bibliothèque commune.
+		var commando: bool = t == "explo"
+		m = (load(MESHY + (("explo_" + fac) if commando else t) + ".glb") as PackedScene).instantiate()
 		var e := 1.25
-		if t == "colosse": e = 2.0
+		if commando: e = 1.5
+		elif t == "colosse": e = 1.9
 		elif d.req == "lv2": e = 1.4
 		elif t == "cogneur": e = 1.38
-		m.scale = Vector3(e * (1.25 if (t == "cogneur" or t == "colosse") else 1.05), e, e * 1.1)
+		m.scale = Vector3.ONE * e
 		ap = Anims.equipe(m)
 		f.humain = true
 		f.haut = 1.9 * e
-		var marque_f: bool = t == "percerail" or d.req == "lv2"
-		if not Fonte.humain(m, HUMAIN[fac] + ("2" + fac if marque_f else ""), col, 0.35 if marque_f else 0.0):
-			if marque_f: _teinte(m, col, 0.35, _cache_teinte("h2" + fac))
-		var sk: Skeleton3D = _trouve(m, "Skeleton3D")
-		if sk:
-			var os := sk.find_bone("RightHand")
-			if os >= 0:
-				var at := BoneAttachment3D.new()
-				sk.add_child(at)
-				at.bone_idx = os
-				at.add_child(_arme(t, col))
+		if t == "percerail": _teinte(m, col, 0.45, _cache_teinte("pr" + fac))
 	_ombres(m, qualite >= 2 or not f.humain)
 	r.add_child(m)
 	f.corps = m

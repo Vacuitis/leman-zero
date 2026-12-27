@@ -142,10 +142,7 @@ func _ready() -> void:
 		u["k"] = fiches.size()
 		var f: Dictionary
 		if u.camp == 0: f = partie._unite(u.t, partie.moi)
-		elif u.t == "gardien":
-			f = partie._unite("char", partie.moi, Color(0.5, 0.1, 0.9))
-			(f.n as Node3D).scale = Vector3.ONE * 1.25
-		else: f = partie._unite("frelon", partie.moi, Color(0.5, 0.1, 0.9))
+		else: f = partie._unite(u.t, partie.moi)
 		add_child(f.n)
 		(f.n as Node3D).position = pos(u.x, u.y, f.vol * 0.4)
 		(f.n as Node3D).rotation.y = PI / 2 if u.camp == 0 else -PI / 2
