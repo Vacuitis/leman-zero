@@ -414,7 +414,7 @@ func _quartiers() -> void:
 				if alea.randf() < 0.3: v.enseigne_verticale(p + Vector3(1.9, 1.5, 1.9), alea.randf_range(2.5, 4.5), alea.randi() % 3)
 			else:
 				pris[i] = true
-				if alea.randf() < 0.6:
+				if alea.randf() < 0.4:
 					var p := w(x + 0.5, y + 0.5)
 					p.y = 0.3
 					v.debris(p, alea.randf() * TAU)
