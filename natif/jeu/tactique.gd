@@ -70,6 +70,13 @@ func _alentours() -> void:
 		r.position = O + p
 		r.rotation.y = alea.randf() * TAU
 		add_child(r)
+	# grands décors fabriqués, en arrière-plan et sur les côtés (jamais devant, pour ne pas cacher le plateau)
+	var grands := [["ruine2", 7.5, false, Vector3(-lx * 0.5, 0, -lz - 5.2), 0.0], ["bateau1", 7.5, false, Vector3(lx * 0.45, 0, -lz - 5.4), 0.4], ["pylone", 11.0, true, Vector3(-lx - 6.5, 0, -lz - 2.0), 0.6], ["epave_camion", 6.5, false, Vector3(-lx - 6.5, 0, lz * 0.3), 1.3], ["citerne", 4.5, false, Vector3(lx + 5.5, 0, -lz * 0.4), 0.0], ["epave_char", 5.5, false, Vector3(lx + 6.5, 0, lz * 0.7), 2.2], ["enseigne1", 6.5, true, Vector3(lx + 2.6, 0, -lz - 2.6), -0.5], ["enseigne2", 7.0, true, Vector3(-lx - 2.6, 0, -lz - 3.0), 0.5], ["epave_voiture", 4.2, false, Vector3(-lx * 0.02, 0, -lz - 3.4), 0.3], ["ruine1", 14.0, true, Vector3(lx + 9.0, 0, -lz - 10.0), 0.3]]
+	for g in grands:
+		var r := partie.monde.meshy(g[0], g[1], g[2], 0.04)
+		r.position = O + g[3]
+		r.rotation.y = g[4]
+		add_child(r)
 	for k in 2:
 		var r := partie.monde.modele("street_lamp_01" if k % 2 == 0 else "street_lamp_02", 1.2, false)
 		r.scale *= 2.0

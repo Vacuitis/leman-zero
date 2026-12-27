@@ -130,8 +130,8 @@ func _ready() -> void:
 		cam.cible = monde.w(q[q.size() / 2] % S.N, q[q.size() / 2] / S.N) * Vector3(1, 0, 1)
 		print("essai quartiers ", monde.quartiers.size(), " tailles ", monde.quartiers.map(func(c): return c.size()))
 	for L in monde.lieux:
-		var g := _unite("char", moi, Color(0.5, 0.1, 0.9))
-		(g.n as Node3D).position = Vector3(2.6, 0, 2.6)
+		var g := _unite("gardien", moi)
+		(g.n as Node3D).position = Vector3(3.2, 0, 3.4)
 		(g.n as Node3D).rotation.y = 0.8
 		(L.n as Node3D).add_child(g.n)
 		_joue(g, "idle")
@@ -371,23 +371,13 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		mat_lumineux(corps, Vector3(L * 0.46, 0.15, -L * 0.46), col, 4.2)
 		f.haut = tz.y + 1.8
 	elif t == "raffinerie":
-		var cy := mat_neon(Monde.CYAN, 3.5)
-		for k in 3:
-			var p := Vector3(-1.7 + k * 1.7, 0, -1.2 + (0.5 if k == 1 else 0.0))
-			var hh := 3.0 + (0.9 if k == 1 else 0.0)
-			cyl(corps, 0.78, hh, p + Vector3(0, hh / 2 + 0.15, 0), metal)
-			cyl(corps, 0.5, 0.5, p + Vector3(0, hh + 0.35, 0), metal, 0.2)
-			f.neons.append(cyl(corps, 0.81, 0.14, p + Vector3(0, hh * 0.7, 0), cy, -1.0, false))
-			f.neons.append(cyl(corps, 0.81, 0.07, p + Vector3(0, hh * 0.3, 0), neon, -1.0, false))
-		_conteneur(corps, "prop_container4bare1", L * 0.62, Vector3(0.6, 0.15, 1.5), 0.1)
-		var tuyau := cyl(corps, 0.14, 3.6, Vector3(-0.2, 1.3, 0.2), metal)
-		tuyau.rotation.z = PI / 2
-		f.neons.append(enseigne(corps, "LUMEN", Vector3(0, 5.0, -1.0), Monde.CYAN, 90))
+		var tr := _meshy(corps, "raffinerie", L * 0.96, Vector3(0, 0.1, 0), 0.0, 0.02)
+		f.neons.append(enseigne(corps, "LUMEN", Vector3(0, tr.y + 0.9, 0), Monde.CYAN, 90))
 		lampe(corps, Vector3(0, 2.6, 1.6), Monde.CYAN, 11.0, 3.0)
 		mat_lumineux(corps, Vector3(-L * 0.45, 0.15, L * 0.45), Monde.CYAN)
 		mat_lumineux(corps, Vector3(L * 0.45, 0.15, L * 0.45), col)
-		fumee(corps, Vector3(0, 4.4, -0.7), Color(0.4, 0.9, 1.0), 1.5)
-		f.haut = 5.4
+		fumee(corps, Vector3(0, tr.y + 0.4, -0.7), Color(0.4, 0.9, 1.0), 1.5)
+		f.haut = tr.y + 1.6
 	elif t == "tourelle":
 		cyl(corps, 0.62, 1.0, Vector3(0, 0.6, 0), metal, 0.48)
 		_meshy(corps, "tourelle", 2.2, Vector3(0, 1.05, 0))
@@ -588,7 +578,7 @@ func _vif(n: Node, force := 0.45) -> void:
 					d.emission_enabled = true
 					d.emission = Color.BLACK       # seule la texture éclaire : une couleur blanche ici blanchirait tout
 					d.emission_texture = d.albedo_texture
-					d.emission_energy_multiplier = force
+					d.emission_energy_multiplier = force * 0.7
 					_vifs[m0] = d
 				mi.set_surface_override_material(i, _vifs[m0])
 	for c in n.get_children(): _vif(c, force)

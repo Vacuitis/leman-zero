@@ -108,7 +108,7 @@ func _ambiance() -> void:
 	env.fog_sky_affect = 0.5
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.22
+	env.adjustment_saturation = 1.14
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -264,6 +264,46 @@ func modele(nom: String, taille: float, ombre := false) -> Node3D:
 	r.add_child(m)
 	return r
 
+# Modèle fabriqué pour le jeu (tiers/meshy). `taille` = largeur au sol, ou hauteur si `en_hauteur`. `socle` : part de la hauteur enterrée.
+var _vifs := {}
+func meshy(nom: String, taille: float, en_hauteur := false, socle := 0.0, ombre := true) -> Node3D:
+	var cle := "meshy:" + nom
+	if not modeles.has(cle):
+		var sc := load("res://tiers/meshy/" + nom + ".glb") as PackedScene
+		var n: Node3D = sc.instantiate()
+		var acc: Array = []
+		_boite(n, Transform3D(), acc)
+		modeles[cle] = [sc, acc[0]]
+		n.free()
+	var a: AABB = modeles[cle][1]
+	var m: Node3D = (modeles[cle][0] as PackedScene).instantiate()
+	var e := taille / (a.size.y if en_hauteur else maxf(a.size.x, a.size.z))
+	m.scale = Vector3.ONE * e
+	m.position = Vector3(-a.get_center().x * e, -a.position.y * e - a.size.y * e * socle, -a.get_center().z * e)
+	_ombres(m, ombre)
+	_vif(m)
+	var r := Node3D.new()
+	r.add_child(m)
+	r.set_meta("haut", a.size.y * e * (1.0 - socle))
+	return r
+
+# Les couleurs du modèle éclairent un peu par elles-mêmes, pour rester lisibles la nuit.
+func _vif(n: Node, force := 0.3) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m0 := mi.mesh.surface_get_material(i)
+			if m0 is StandardMaterial3D and (m0 as StandardMaterial3D).albedo_texture != null:
+				if not _vifs.has(m0):
+					var d: StandardMaterial3D = m0.duplicate()
+					d.emission_enabled = true
+					d.emission = Color.BLACK
+					d.emission_texture = d.albedo_texture
+					d.emission_energy_multiplier = force
+					_vifs[m0] = d
+				mi.set_surface_override_material(i, _vifs[m0])
+	for c in n.get_children(): _vif(c, force)
+
 func _pose(n: Node3D, x: float, y: float, enfonce := 0.0, cache := true) -> void:
 	n.position = w(x, y, -enfonce)
 	n.rotation.y = alea.randf() * TAU
@@ -275,12 +315,15 @@ func _pose(n: Node3D, x: float, y: float, enfonce := 0.0, cache := true) -> void
 		n.visible = false
 		decor.append({"n": n, "i": i})
 
+const EPAVES := [["bateau1", 7.5, 0.06], ["epave_camion", 6.0, 0.04], ["epave_char", 5.0, 0.0], ["bateau2", 6.5, 0.08], ["citerne", 4.0, 0.05], ["epave_voiture", 4.2, 0.0]]
+
 func _decor() -> void:
 	var loin := func(x: int, y: int, d: float) -> bool:
 		for q in S.start:
 			if Sim.hyp(q.x - x, q.y - y) < d: return false
 		return true
 	var nb_roc := 0
+	var nb_grand := 0
 	for y in range(-3, N + 3):
 		for x in range(-3, N + 3):
 			var t := _ter(x, y)
@@ -313,21 +356,21 @@ func _decor() -> void:
 					_pose(modele("tree_stump_01" if alea.randf() < 0.5 else "dead_tree_trunk_02", alea.randf_range(1.6, 3.2)), x + 0.5, y + 0.5, 0.1)
 				elif p < 0.068 and loin.call(x, y, 7.0):
 					_pose(modele("old_tyre" if alea.randf() < 0.5 else "Barrel_01", alea.randf_range(0.8, 1.1)), x + 0.5, y + 0.5, 0.03)
+				elif p < 0.0705 and loin.call(x, y, 9.0) and nb_grand < 14:
+					nb_grand += 1
+					var q := alea.randi() % 3
+					_pose(meshy(["pylone", "enseigne1", "enseigne2"][q], [9.0, 6.0, 6.5][q], true), x + 0.5, y + 0.5, 0.05)
 	# Épaves : convois abandonnés au fond du lac.
+	var n_epave := alea.randi() % 6
 	for pr in S.props:
 		var a: float = pr.a
 		var d := Vector2(cos(a), sin(a))
-		var pieces := ["prop_container2", "", "prop_container4bare1"]
-		for k in 3:
-			var q: Vector2 = Vector2(pr.x, pr.y) + d * (k - 1) * 1.75
-			var n: Node3D
-			if pieces[k] == "": n = modele("covered_car", 4.6, true)
-			else:
-				n = kit.piece(pieces[k])
-				var tz: Vector3 = n.get_meta("taille")
-				n.scale = Vector3.ONE * (3.3 / maxf(tz.x, tz.z))
-			_pose(n, q.x, q.y, 0.15)
-			n.rotation.y = -a + (PI / 2 if pieces[k] == "" else 0.0) + alea.randf_range(-0.15, 0.15)
+		# une grosse épave par convoi : camion, char, voiture, bateaux échoués du Léman, citerne
+		var genre: Array = EPAVES[n_epave % EPAVES.size()]
+		n_epave += 1
+		var ep := meshy(genre[0], genre[1], false, genre[2])
+		_pose(ep, pr.x, pr.y, 0.0)
+		ep.rotation.y = -a + alea.randf_range(-0.3, 0.3)
 		_pose(modele("Barrel_01", 0.9), pr.x + d.y * 0.8, pr.y - d.x * 0.8, 0.02)
 		_pose(modele("old_tyre", 1.0), pr.x - d.y * 0.9 + d.x, pr.y + d.x * 0.9, 0.02)
 	# Lampadaires près des gisements : repères lumineux dans la nuit.
@@ -393,6 +436,7 @@ func _quartiers() -> void:
 	var n_ens := 0
 	for comp in quartiers:
 		var v := Ville.new(alea)
+		var n_ruine := 0
 		var pris := {}
 		var cx := 0.0
 		var cy := 0.0
@@ -410,6 +454,17 @@ func _quartiers() -> void:
 				for j in [i, i + 1, i + N, i + N + 1]: pris[j] = true
 				var p := w(x + 1.0, y + 1.0)
 				p.y = 0.3
+				if n_ruine < 5 and alea.randf() < 0.55:
+					# immeuble en ruine fabriqué (détaillé) : quelques-uns par quartier, le reste est généré
+					n_ruine += 1
+					var q := alea.randi() % 3
+					var ru := meshy(["ruine1", "ruine2", "ruine3"][q], [11.0, 5.2, 9.0][q] * alea.randf_range(0.9, 1.15), q != 1, 0.03 if q == 1 else 0.0)
+					ru.position = p - Vector3(0, 0.3, 0)
+					ru.rotation.y = (alea.randi() % 4) * PI / 2 + alea.randf_range(-0.15, 0.15)
+					ru.visible = false
+					add_child(ru)
+					decor.append({"n": ru, "i": i})
+					continue
 				v.immeuble(p, alea.randf_range(2.9, 3.5), 2 + alea.randi() % 3, alea.randf_range(-0.12, 0.12))
 				if alea.randf() < 0.3: v.enseigne_verticale(p + Vector3(1.9, 1.5, 1.9), alea.randf_range(2.5, 4.5), alea.randi() % 3)
 			else:
@@ -469,26 +524,7 @@ func _lieux() -> void:
 	for i in S.pois.size():
 		var P: Dictionary = S.pois[i]
 		var r := Node3D.new()
-		if P.k == "grotte":
-			for k in 3:
-				var a := k * 2.1 + 0.4
-				var roc := modele("rock_face_01" if k != 1 else "rock_face_02", 5.5, true)
-				roc.position = Vector3(cos(a) * 2.3, -0.4, sin(a) * 2.3)
-				roc.rotation.y = -a + PI / 2
-				r.add_child(roc)
-		else:
-			for k in 2:
-				var c := kit.piece("prop_container2" if k == 0 else "prop_container3")
-				var tz: Vector3 = c.get_meta("taille")
-				c.scale = Vector3.ONE * (5.0 / maxf(tz.x, tz.z))
-				c.position = Vector3(0, 0, -1.6 + k * 3.2)
-				r.add_child(c)
-			var toit := kit.piece("prop_container4bare1")
-			var tz2: Vector3 = toit.get_meta("taille")
-			toit.scale = Vector3.ONE * (5.0 / maxf(tz2.x, tz2.z))
-			toit.position = Vector3(0, 2.1, 0)
-			toit.rotation.y = PI / 2
-			r.add_child(toit)
+		r.add_child(meshy("grotte" if P.k == "grotte" else "hangar", 8.0, false, 0.04))
 		var o := OmniLight3D.new()
 		o.light_color = violet
 		o.light_energy = 4.0
