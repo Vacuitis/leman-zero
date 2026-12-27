@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 # L'interface d'une partie : tout ce qui se touche est en bas de l'écran, à portée des pouces (téléphone tenu à l'horizontale).
 
-const ONGLETS := ["Bâtir", "Troupes", "Engins", "Noyau", "Ordres"]
+const ONGLETS := ["Bâtir", "Troupes", "Engins", "Noyau", "Ordres", "Évoluer"]
 const PERMS := ["p:tour", "p:troupe", "p:engin", "p:repare"]
 const CYAN := Color(0.2, 0.9, 1.0)
 
@@ -263,6 +263,7 @@ func _liste(S: Sim, moi: int) -> Array:
 	if onglet == 1: return f.troops
 	if onglet == 2: return [f.moto, "char", "frelon", "mortier"]
 	if onglet == 4: return PERMS
+	if onglet == 5: return ["e:caserne", "e:usine", "e:raffinerie", "e:tourelle", "noyau2", "noyau3"]
 	return ["drone", "noyau2", "noyau3", "blindage", "surtension", "soutes"]
 
 func _maj_cartes(S: Sim, moi: int) -> void:
@@ -303,8 +304,9 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 		if e.s == moi and e.isb:
 			for i in e.q.size():
 				var q: Dictionary = e.q[i]
-				nq[q.t] = nq.get(q.t, 0) + 1
-				if i == 0: pr[q.t] = maxf(pr.get(q.t, 0.0), 1.0 - q.l / q.m)
+				var cle: String = ("e:" + q.b) if q.t == "evol" else q.t
+				nq[cle] = nq.get(cle, 0) + 1
+				if i == 0: pr[cle] = maxf(pr.get(cle, 0.0), 1.0 - q.l / q.m)
 	if onglet == 4:
 		var o: Dictionary = S.perm[moi] if moi < S.perm.size() else {"tour": 0, "troupe": false, "engin": false, "repare": false}
 		var f: Dictionary = Sim.FACTIONS[S.fac[moi]]
@@ -322,6 +324,21 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 		return
 	for t in cartes:
 		var b: Button = cartes[t][0]
+		if (t as String).begins_with("e:"):
+			var tt: String = t.substr(2)
+			var nv: int = S.niv[moi][tt]
+			var we := S.evol_pourquoi(moi, tt)
+			var te := "%s\nniveau %d" % [Sim.T[tt].n, nv]
+			if nq.has(t): te += "\névolue  %d %%" % int(pr.get(t, 0.0) * 100)
+			elif nv >= 3: te += "\nmaximum"
+			else:
+				te = "%s\nvers niv. %d : %d" % [Sim.T[tt].n, nv + 1, Sim.evol_cout(tt, nv + 1)]
+				if we != "" and we != "Lumen insuffisant": te += "\n" + we
+			b.text = te
+			b.modulate = Color(1, 1, 1, 1) if we == "" else (Color(1.0, 0.85, 0.4) if nq.has(t) or nv >= 3 else Color(0.62, 0.62, 0.68, 0.95))
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			(cartes[t][1] as Button).visible = false
+			continue
 		var d := Sim.def(t)
 		var w := S.why_not(moi, t)
 		var txt: String = "%s\n%d" % [d.n, d.cost]
@@ -346,6 +363,9 @@ func _maj_actions(S: Sim, moi: int) -> void:
 		if b != null:
 			if b.sab == 1 and b.fix <= 0: a.append(["remettre", "Remettre\nen état", or_])
 			elif b.hp < b.mhp: a.append(["reparer", "Réparer" if not b.rep else "Arrêter\nréparation", CYAN])
+			if S.niv[moi].has(b.t) and S.niv[moi][b.t] < 3 and b.prog >= 1:
+				var we := S.evol_pourquoi(moi, b.t)
+				a.append(["evoluer", "Évolue…" if we == "En cours" else "Évoluer\n%d" % Sim.evol_cout(b.t, S.niv[moi][b.t] + 1), or_ if we == "" else Color(0.4, 0.4, 0.45)])
 			a.append(["vendre", "Vendre", rouge])
 		a.append(["desel", "Lâcher", CYAN])
 	if S.ult_ready(moi): a.append(["ultime", "ULTIME", or_])
@@ -387,7 +407,7 @@ func _maj_sel(S: Sim, moi: int) -> void:
 	if partie.selb != 0:
 		var b = S.map.get(partie.selb)
 		if b != null:
-			txt = "%s  %d %%" % [Sim.T[b.t].n, int(100 * b.hp / b.mhp)]
+			txt = "%s niveau %d  %d %%" % [Sim.T[b.t].n, S.niveau(b), int(100 * b.hp / b.mhp)]
 			if b.prog < 1: txt += "  en construction %d %%" % int(b.prog * 100)
 			if b.sab == 1: txt += "  SABOTÉ" + ("  remise en état %d s" % int(b.fix) if b.fix > 0 else "  : touche « Remettre en état »")
 			elif not b.q.is_empty(): txt += "  file : %d" % b.q.size()
@@ -396,7 +416,9 @@ func _maj_sel(S: Sim, moi: int) -> void:
 		var c := {}
 		for id in partie.sel:
 			var u = S.map.get(id)
-			if u != null: c[Sim.T[u.t].n] = c.get(Sim.T[u.t].n, 0) + 1
+			if u != null:
+				var nom: String = Sim.T[u.t].n + (" niv. %d" % S.niveau(u) if S.niveau(u) > 1 else "")
+				c[nom] = c.get(nom, 0) + 1
 		for k in c: txt += ("%d %s   " % [c[k], k])
 		if partie.cible_sab != 0: txt = "Commando : confirme le sabotage avec le bouton rouge"
 	else:

@@ -8,7 +8,7 @@ var niv := 1
 var enn := 1
 var carte := 0
 var b_carte: Array = []
-const ECH := [1.2, 1.45, 1.7]
+const ECH := [1.5, 1.75, 2.0]
 var b_fac: Array = []
 var b_niv: Array = []
 var b_enn: Array = []
@@ -152,7 +152,8 @@ func _maj() -> void:
 
 func _lance(camps: Array, lvl: String, graine: int) -> void:
 	var p := Partie.new()
-	p.opts = {"fac": camps, "lvl": lvl, "seed": graine, "ech": ECH[carte]}
+	# au-delà de 176 cases de côté, le calcul des règles devient trop lent à 3 ou 4 camps
+	p.opts = {"fac": camps, "lvl": lvl, "seed": graine, "ech": minf(ECH[carte], 176.0 / Sim.SIZE[camps.size()])}
 	if OS.get_environment("LZ_ECH") != "": p.opts.ech = float(OS.get_environment("LZ_ECH"))
 	get_tree().root.add_child.call_deferred(p)
 	queue_free()

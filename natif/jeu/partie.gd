@@ -50,6 +50,8 @@ var cible_sab := 0
 var assaut := true
 var mm_anneau: MultiMesh
 var mm_barre: MultiMesh
+var mm_grade: MultiMesh      # chevrons dorés au-dessus des unités et bâtiments de niveau 2 et 3
+var mat_or: StandardMaterial3D
 var mats := {}
 var n_eclairs := 0
 var n_etinc := 0
@@ -105,6 +107,9 @@ func _ready() -> void:
 			if S != null: garde = v
 	if S == null:
 		S = Sim.create({"n": camps.size(), "seed": o.get("seed", randi() % 100000), "fac": camps, "lvl": o.get("lvl", "normal"), "auto": o.get("auto", []), "ech": o.get("ech", 1.0)})
+	if OS.get_environment("LZ_NIV") != "":
+		for c in S.niv.size():
+			for k in S.niv[c]: S.niv[c][k] = int(OS.get_environment("LZ_NIV"))
 	if OS.get_environment("LZ_TOUT") != "":
 		var tout := PackedByteArray()
 		tout.resize(S.N * S.N)
@@ -656,6 +661,87 @@ func _cree(e: Dictionary) -> Dictionary:
 	vus[e.id] = f
 	return f
 
+# ---------- niveaux : ce qui change à l'œil ----------
+# Unités : plus grandes à chaque niveau, chevrons dorés au-dessus. Bâtiments : plus hauts,
+# mâts lumineux aux angles (niveau 2), puis couronne et anneau holographique (niveau 3).
+func _grade(f: Dictionary, nv: int, anime: bool) -> void:
+	var n: Node3D = f.n
+	if not f.isb:
+		var k := 1.0 + 0.09 * (nv - 1)
+		n.scale = Vector3(k, k, k)
+		if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.2, 0), 0.8)
+		return
+	if f.t == "noyau": return
+	var col: Color = COUL[S.fac[f.s]]
+	var L: float = f.z * E
+	f["ky"] = 1.0 + 0.1 * (nv - 1)
+	(f.corps as Node3D).scale.x = 1.0 + 0.04 * (nv - 1)
+	(f.corps as Node3D).scale.z = 1.0 + 0.04 * (nv - 1)
+	var vieux = f.get("grade_n")
+	if vieux != null:
+		for ne in (vieux as Node3D).get_children(): f.neons.erase(ne)
+		(vieux as Node3D).queue_free()
+	var g := Node3D.new()
+	n.add_child(g)
+	f["grade_n"] = g
+	var neon := mat_neon(col, 5.0)
+	var metal := mat_metal(Color(0.09, 0.10, 0.13))
+	var hm: float = L * (0.42 if nv == 2 else 0.62)
+	var ep: float = clampf(L * 0.035, 0.09, 0.2)
+	for i in 4:
+		var c := Vector3((L * 0.47) * (1 if i % 2 == 0 else -1), 0, (L * 0.47) * (1 if i < 2 else -1))
+		boite(g, Vector3(ep * 1.6, hm, ep * 1.6), c + Vector3(0, hm / 2.0, 0), metal, false)
+		f.neons.append(boite(g, Vector3(ep * 0.9, hm * 0.8, ep * 0.9) + Vector3(ep, 0, ep) * 0.9, c + Vector3(0, hm * 0.55, 0), neon, false))
+		f.neons.append(boite(g, Vector3(ep * 2.6, ep * 1.2, ep * 2.6), c + Vector3(0, hm + ep * 0.6, 0), mat_or, false))
+	if nv >= 3:
+		# liseré doré autour de la dalle et anneau holographique qui tourne au-dessus
+		for i in 4:
+			var long := Vector3(L * 0.94, ep * 0.7, ep * 0.7) if i < 2 else Vector3(ep * 0.7, ep * 0.7, L * 0.94)
+			var ou := Vector3(0, 0.3, L * 0.47 * (1 if i == 0 else -1)) if i < 2 else Vector3(L * 0.47 * (1 if i == 2 else -1), 0.3, 0)
+			f.neons.append(boite(g, long, ou, mat_or, false))
+		var tm := TorusMesh.new()
+		tm.inner_radius = L * 0.36
+		tm.outer_radius = L * 0.36 + ep * 0.55
+		tm.rings = 28
+		tm.ring_segments = 6
+		var an := MeshInstance3D.new()
+		an.mesh = tm
+		an.material_override = neon
+		an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		an.position = Vector3(0, f.haut * f.ky + 0.2, 0)
+		an.rotation.x = 0.18
+		g.add_child(an)
+		f.neons.append(an)
+		create_tween().bind_node(an).set_loops().tween_property(an, "rotation:y", TAU, 7.0).from(0.0)
+	if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.4, 0), L * 0.75)
+
+func _onde_or(p: Vector3, rayon: float) -> void:
+	var tm := TorusMesh.new()
+	tm.inner_radius = rayon * 0.92
+	tm.outer_radius = rayon
+	tm.rings = 24
+	tm.ring_segments = 5
+	var o := MeshInstance3D.new()
+	o.mesh = tm
+	o.material_override = mat_or
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.position = p
+	o.scale = Vector3(0.3, 1, 0.3)
+	add_child(o)
+	var tw := create_tween().bind_node(o).set_parallel()
+	tw.tween_property(o, "scale", Vector3(1.25, 1, 1.25), 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(o, "position:y", p.y + rayon * 1.6, 0.9)
+	tw.chain().tween_callback(o.queue_free)
+
+func _evol_vue(q: Dictionary) -> void:
+	var nom: String = Sim.T[q.t].n
+	if q.s == moi:
+		var quoi := {"caserne": "ton infanterie passe au niveau %d", "usine": "tes engins passent au niveau %d", "raffinerie": "le lumen rapporte plus (niveau %d)", "tourelle": "tes tourelles frappent plus fort (niveau %d)"}
+		hud.dit("%s niveau %d : %s" % [nom, q.l, quoi[q.t] % q.l], true)
+		sons.joue("charge")
+	elif q.t == "caserne" or q.t == "usine":
+		hud.dit("L'ennemi fait évoluer : %s niveau %d" % [nom, q.l])
+
 # ---------- synchronisation avec les règles ----------
 func ordre(c: Callable) -> void:
 	if fini: return
@@ -719,6 +805,9 @@ func _apres_pas() -> void:
 		f.a1 = float(e.a)
 		f.ta = float(e.ta)
 		f.hp = e.hp / maxf(1.0, e.mhp)
+		var nv := S.niveau(e)
+		if f.get("nv", 1) != nv: _grade(f, nv, f.has("nv"))
+		f["nv"] = nv
 		if f.s != e.s:
 			f.s = e.s
 		var visible_ici: bool = e.s == moi or S.sees(moi, e)
@@ -756,6 +845,7 @@ func _affiche(dt: float) -> void:
 	var k := clampf(t_sync / Sim.DT, 0.0, 1.0)
 	var na := 0
 	var nb := 0
+	var ng := 0
 	var temps := Time.get_ticks_msec() / 1000.0
 	for id in vus:
 		var f: Dictionary = vus[id]
@@ -778,7 +868,7 @@ func _affiche(dt: float) -> void:
 		if f.isb:
 			var c: Node3D = f.corps
 			var pr: float = f.prog
-			c.scale.y = 0.12 + 0.88 * pr
+			c.scale.y = (0.12 + 0.88 * pr) * f.get("ky", 1.0)
 			if f.tour:
 				var tr: Node3D = f.tour
 				if not f.has("tour0"):
@@ -809,6 +899,12 @@ func _affiche(dt: float) -> void:
 			mm_anneau.set_instance_transform(na, Transform3D(Basis().scaled(Vector3(ray, 1, ray)), pa))
 			mm_anneau.set_instance_color(na, Color(1, 1, 1, 1.0) if choisi else Color(col.r, col.g, col.b, 0.0 if f.isb else 0.55))
 			na += 1
+		if ng < 300 and f.get("nv", 1) > 1:
+			var tg: float = 1.05 if f.isb else 0.5
+			var pg := monde.w(p.x, p.y, f.haut * f.get("ky", 1.0) + f.vol + (2.3 if f.isb else 0.9))
+			mm_grade.set_instance_transform(ng, Transform3D(Basis().scaled(Vector3(tg, tg, 1)), pg))
+			mm_grade.set_instance_custom_data(ng, Color(float(f.nv - 1), 0, 0, 0))
+			ng += 1
 		if nb < 300 and (choisi or f.hp < 0.995 or (f.isb and f.prog < 1.0)):
 			var larg: float = clampf(f.z * E * 0.9, 1.0, 5.0)
 			var pb := monde.w(p.x, p.y, f.haut + f.vol + 0.5)
@@ -816,6 +912,7 @@ func _affiche(dt: float) -> void:
 			mm_barre.set_instance_custom_data(nb, Color(f.hp, f.prog if f.isb else 1.0, 0, 0))
 			nb += 1
 	mm_anneau.visible_instance_count = na
+	mm_grade.visible_instance_count = ng
 	mm_barre.visible_instance_count = nb
 	if pluie: pluie.global_position = cam.cible + Vector3(0, 22, 0)
 	if mode == "pose":
@@ -1050,6 +1147,8 @@ func _evenement(q: Dictionary) -> void:
 			sons.joue("pose")
 	elif k == "ready":
 		pass
+	elif k == "evol":
+		_evol_vue(q)
 	elif k == "level":
 		if q.s == moi: hud.dit("Noyau niveau %d atteint" % q.l, true)
 		else: hud.dit("L'ennemi passe au niveau %d" % q.l)
@@ -1130,6 +1229,26 @@ func _marqueurs() -> void:
 	m2.shader = sh2
 	m2.render_priority = 5
 	b.material = m2
+	mat_or = mat_neon(Color(1.0, 0.78, 0.2), 5.0)
+	var qg := QuadMesh.new()
+	qg.size = Vector2(1, 1)
+	var sh3 := Shader.new()
+	sh3.code = "shader_type spatial;\nrender_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;\nvarying float nb;\nvoid vertex() {\n\tnb = INSTANCE_CUSTOM.r;\n\tvec3 ech = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), 1.0);\n\tMODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);\n\tMODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(ech.x, 0.0, 0.0, 0.0), vec4(0.0, ech.y, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));\n}\nvoid fragment() {\n\tfloat x = abs(UV.x - 0.5);\n\tfloat a = 0.0;\n\tfloat b = 0.0;\n\tfor (int i = 0; i < 2; i++) {\n\t\tif (float(i) < nb - 0.5) {\n\t\t\tfloat y0 = (nb > 1.5 ? 0.14 : 0.3) + 0.36 * float(i);\n\t\t\tfloat d = abs(UV.y - (y0 + x * 0.75));\n\t\t\tfloat dans = step(x, 0.44);\n\t\t\ta = max(a, dans * step(d, 0.085));\n\t\t\tb = max(b, step(x, 0.48) * step(d, 0.14));\n\t\t}\n\t}\n\tALBEDO = mix(vec3(0.02), vec3(1.9, 1.35, 0.25), a);\n\tALPHA = max(a, b * 0.85);\n}\n"
+	var m3 := ShaderMaterial.new()
+	m3.shader = sh3
+	m3.render_priority = 6
+	qg.material = m3
+	mm_grade = MultiMesh.new()
+	mm_grade.transform_format = MultiMesh.TRANSFORM_3D
+	mm_grade.use_custom_data = true
+	mm_grade.mesh = qg
+	mm_grade.instance_count = 300
+	mm_grade.visible_instance_count = 0
+	var mi3 := MultiMeshInstance3D.new()
+	mi3.multimesh = mm_grade
+	mi3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi3.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800))
+	add_child(mi3)
 	mm_barre = MultiMesh.new()
 	mm_barre.transform_format = MultiMesh.TRANSFORM_3D
 	mm_barre.use_custom_data = true
@@ -1555,6 +1674,13 @@ func action(k: String, arg = null) -> void:
 		"remettre":
 			var b := selb
 			ordre(func() -> void: S.fixer(moi, b))
+		"evoluer":
+			var b := selb
+			ordre(func() -> void:
+				var eb = S.map.get(b)
+				if eb == null: return
+				var w := S.evolue(moi, eb.t, b)
+				if w != "": hud.dit(w))
 		"vendre":
 			var b := selb
 			selb = 0
@@ -1563,6 +1689,10 @@ func action(k: String, arg = null) -> void:
 			var t: String = arg
 			if t.begins_with("p:"):
 				ordre(func() -> void: S.ordre_perm(moi, t.substr(2)))
+			elif t.begins_with("e:"):
+				ordre(func() -> void:
+					var w := S.evolue(moi, t.substr(2))
+					if w != "": hud.dit(w))
 			elif Sim.T.has(t) and Sim.T[t].b == 1:
 				mode = "pose"
 				pose_t = t

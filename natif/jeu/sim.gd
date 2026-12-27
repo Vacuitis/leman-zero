@@ -95,6 +95,74 @@ static func prepare() -> void:
 static func allowed(f: String, t: String) -> bool:
 	return T[t].b == 1 or t == "explo" or t in FACTIONS[f].troops or t in FACTIONS[f].veh
 
+# ---------- évolution des bâtiments et des unités (3 niveaux) ----------
+# Un type de bâtiment évolue pour tout le camp ; les unités qu'il produit suivent son niveau.
+const EVOL := {2: {"c": 1.0, "t": 30.0}, 3: {"c": 1.75, "t": 50.0}}
+const EVOL_PV_U := 0.2     # points de vie des unités par niveau
+const EVOL_DG_U := 0.15    # dégâts des unités par niveau
+const EVOL_PV_B := 0.25    # points de vie des bâtiments par niveau
+const EVOL_DG_B := 0.25    # dégâts de la tourelle par niveau
+const EVOL_REV := 0.15     # revenu de la raffinerie par niveau
+
+static func evol_cout(tt: String, n: int) -> int:
+	return roundi(T[tt].cost * EVOL[n].c / 10.0) * 10
+
+func niveau_type(s: int, tt: String) -> int:
+	if tt == "noyau": return lv[s]
+	return niv[s].get(tt, 1)
+
+func niveau(e: Dictionary) -> int:
+	if e.s < 0 or e.s >= niv.size() or not T.has(e.t): return 1
+	if e.isb: return niveau_type(e.s, e.t)
+	var at: String = T[e.t].get("at", "")
+	return niveau_type(e.s, at) if at != "" else 1
+
+func _evol_en_cours(s: int, tt: String) -> bool:
+	for e in ents:
+		if e.s == s and e.isb:
+			for q in e.q:
+				if q.t == "evol" and q.b == tt: return true
+	return false
+
+func evol_pourquoi(s: int, tt: String) -> String:
+	if not niv[s].has(tt): return "Ne peut pas évoluer"
+	var n: int = niv[s][tt] + 1
+	if n > 3: return "Niveau maximal"
+	if not has(s, tt): return "Requiert " + T[tt].n
+	if n == 3 and lv[s] < 2: return "Requiert Noyau niveau 2"
+	if _evol_en_cours(s, tt): return "En cours"
+	if money[s] < evol_cout(tt, n): return "Lumen insuffisant"
+	return ""
+
+func evolue(s: int, tt: String, id := 0) -> String:
+	var w := evol_pourquoi(s, tt)
+	if w != "": return w
+	var b = map.get(id) if id != 0 else null
+	if b != null and (b.s != s or b.t != tt or b.prog < 1): b = null
+	if b == null:
+		for e in ents:
+			if e.s == s and e.t == tt and e.prog >= 1 and (b == null or e.q.size() < b.q.size()): b = e
+	if b == null: return "Requiert " + T[tt].n
+	var n: int = niv[s][tt] + 1
+	var c := evol_cout(tt, n)
+	money[s] -= c
+	b.q.append({"t": "evol", "b": tt, "c": c, "l": float(EVOL[n].t), "m": float(EVOL[n].t)})
+	return ""
+
+# Applique un niveau gagné : points de vie des bâtiments du type et des unités qu'il produit.
+func _evol_applique(s: int, tt: String, n: int) -> void:
+	var ru := (1.0 + EVOL_PV_U * (n - 1)) / (1.0 + EVOL_PV_U * (n - 2))
+	for e in ents:
+		if e.s != s or e.hp <= 0: continue
+		if e.isb:
+			if e.t == tt and tt != "noyau":
+				var plus: float = T[tt].hp * EVOL_PV_B
+				e.mhp += plus
+				e.hp += plus
+		elif T.has(e.t) and T[e.t].get("at", "") == tt:
+			e.mhp *= ru
+			e.hp *= ru
+
 static func def(t: String) -> Dictionary:
 	if T.has(t): return T[t]
 	if RESEARCH.has(t): return RESEARCH[t]
@@ -118,6 +186,7 @@ var inc: Array = []
 var up: Array = []
 var emp: Array = []
 var lv: Array = []
+var niv: Array = []      # par camp : niveau (1 à 3) de chaque type de bâtiment évolutif
 var ult: Array = []
 var strikes: Array = []
 var st: Array = []
@@ -365,7 +434,7 @@ func gen_map() -> void:
 	fields = f2
 
 # ---------- sauvegarde ----------
-const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech", "perm"]
+const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech", "perm", "niv"]
 var graine := 1
 
 # Tout l'état de la partie, en un bloc d'octets à écrire dans un fichier.
@@ -385,6 +454,7 @@ static func charge(octets: PackedByteArray) -> Sim:
 	S.rng.state = d.rng
 	S.map = {}
 	for e in S.ents: S.map[e.id] = e
+	while S.niv.size() < S.n: S.niv.append({"caserne": 1, "usine": 1, "raffinerie": 1, "tourelle": 1})
 	S.ev = []
 	S.cw = int(ceil(S.N / 4.0))
 	S.cells = []
@@ -412,6 +482,7 @@ static func create(o: Dictionary) -> Sim:
 		S.up.append({})
 		S.emp.append(0.0)
 		S.lv.append(1)
+		S.niv.append({"caserne": 1, "usine": 1, "raffinerie": 1, "tourelle": 1})
 		S.ult.append(0.0)
 		S.st.append({"kill": 0, "lost": 0, "lum": 0.0, "made": 0, "razed": 0})
 		S.ai.append(null)
@@ -519,7 +590,7 @@ func add_building(s: int, tt: String, tx: int, ty: int, done: bool) -> Dictionar
 	b.ty = ty
 	b.x = tx + d.size / 2.0
 	b.y = ty + d.size / 2.0
-	b.mhp = float(d.hp)
+	b.mhp = float(d.hp) * (1.0 + EVOL_PV_B * (niveau_type(s, tt) - 1) if tt != "noyau" and s >= 0 and s < niv.size() else 1.0)
 	b.hp = b.mhp if done else b.mhp * 0.1
 	b.prog = 1.0 if done else 0.0
 	b.ta = atan2(N / 2.0 - b.y, N / 2.0 - b.x)
@@ -547,7 +618,7 @@ func spawn(s: int, tt: String, x: float, y: float) -> Dictionary:
 	u.y = p.y
 	u.px = p.x
 	u.py = p.y
-	u.mhp = d.hp * f.hp
+	u.mhp = d.hp * f.hp * (1.0 + EVOL_PV_U * (niveau_type(s, d.at) - 1) if d.get("at", "") != "" and s < niv.size() else 1.0)
 	u.hp = u.mhp
 	u.a = rnd() * 6
 	u.hx = p.x
@@ -737,6 +808,7 @@ func hurt(e: Dictionary, v: float, by, side: int) -> void:
 func power1(u: Dictionary) -> float:
 	var m := 1.0
 	if not u.isb and up[u.s].has("surtension"): m *= 1.2
+	m *= 1.0 + (EVOL_DG_B if u.isb else EVOL_DG_U) * (niveau(u) - 1)
 	if u.kl >= 3: m *= 1.15
 	return m
 
@@ -939,7 +1011,7 @@ func harvest(u: Dictionary) -> void:
 			o.ref = ref.id
 		elif u.path == null and u.want == null: go(u, ref.x, ref.y, T[ref.t].size / 2.0 + 0.65)
 	elif o.st == "drop":
-		var v: float = u.load * inc[u.s]
+		var v: float = u.load * inc[u.s] * (1.0 + EVOL_REV * (niv[u.s].raffinerie - 1))
 		money[u.s] += v
 		st[u.s].lum += v
 		u.load = 0.0
@@ -1221,7 +1293,7 @@ func scrap(s: int, ids: Array) -> int:
 func sell(s: int, id: int) -> void:
 	var b = map.get(id)
 	if b == null or b.s != s or not b.isb or b.sold == 1: return
-	for q in b.q: money[s] += def(q.t).cost
+	for q in b.q: money[s] += q.c if q.has("c") else def(q.t).cost
 	money[s] += roundi(T[b.t].cost * 0.5 * b.hp / b.mhp)
 	b.sold = 1
 	b.hp = 0.0
@@ -1598,10 +1670,15 @@ func step_b(b: Dictionary) -> void:
 		q.l -= DT * FACTIONS[fac[b.s]].mk
 		if q.l <= 0:
 			b.q.pop_front()
-			if CORE.has(q.t):
+			if q.t == "evol":
+				niv[b.s][q.b] = mini(3, niv[b.s][q.b] + 1)
+				_evol_applique(b.s, q.b, niv[b.s][q.b])
+				ev.append({"k": "evol", "s": b.s, "t": q.b, "l": niv[b.s][q.b], "x": b.x, "y": b.y, "id": b.id})
+			elif CORE.has(q.t):
 				lv[b.s] = 2 if q.t == "noyau2" else 3
 				b.mhp += 800
 				b.hp += 800
+				_evol_applique(b.s, "noyau", lv[b.s])
 				ev.append({"k": "level", "s": b.s, "l": lv[b.s], "x": b.x, "y": b.y, "id": b.id})
 			elif RESEARCH.has(q.t):
 				up[b.s][q.t] = 1
@@ -1982,6 +2059,15 @@ func think(s: int) -> void:
 	if lv[s] >= 2 and A.l != "facile" and m > 1100 and not file_noyau:
 		for r in ["surtension", "blindage", "soutes"]:
 			if train(s, r) == "":
+				m = money[s]
+				break
+
+	# évolution des bâtiments : caserne et usine d'abord, puis raffinerie et tourelles
+	if t > L.core * 0.45 and m > 500:
+		for tt in ["caserne", "usine", "raffinerie", "tourelle"]:
+			var nn: int = niv[s][tt] + 1
+			if nn > 3 or (nn == 3 and A.l == "facile") or (tt == "tourelle" and c.call("tourelle") < 2): continue
+			if m >= evol_cout(tt, nn) + (250 if nn == 2 else 500) and evolue(s, tt) == "":
 				m = money[s]
 				break
 
