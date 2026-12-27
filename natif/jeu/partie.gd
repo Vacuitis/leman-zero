@@ -583,6 +583,20 @@ func _vif(n: Node, force := 0.45) -> void:
 				mi.set_surface_override_material(i, _vifs[m0])
 	for c in n.get_children(): _vif(c, force)
 
+# Le bombardier de la frappe ultime : il arrive pendant l'alerte, passe au-dessus de la cible au moment de la frappe, puis s'éloigne.
+func _bombardier(x: float, y: float) -> void:
+	var b := monde.meshy("bombardier", 15.0, false, 0.0, true)
+	var c := monde.w(x, y, 7.5)      # assez bas pour rester sous la caméra
+	var dir := Vector3(1, 0, 0.25).normalized()
+	b.position = c - dir * 170.0
+	b.rotation.y = atan2(dir.x, dir.z)
+	add_child(b)
+	var tw := b.create_tween()
+	tw.tween_property(b, "position", c, Sim.ULT.delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "position", c + dir * 12.0, Sim.ULT.dur)
+	tw.tween_property(b, "position", c + dir * 220.0 + Vector3(0, 25, 0), 6.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(b.queue_free)
+
 var _teintes := {}
 func _cache_teinte(k: String) -> Dictionary:
 	if not _teintes.has(k): _teintes[k] = {}
@@ -1052,6 +1066,7 @@ func _evenement(q: Dictionary) -> void:
 	elif k == "ultwarn":
 		marque(q.x, q.y, Sim.ULT.r * E, Color(1.0, 0.1, 0.1), Sim.ULT.delay + Sim.ULT.dur)
 		hud.dit("ALERTE : frappe ultime en approche !" if q.s != moi else "Frappe ultime lancée", true)
+		_bombardier(q.x, q.y)
 	elif k == "ult":
 		for i in 7:
 			var a := i * 0.9
@@ -1594,7 +1609,10 @@ func _capture() -> void:
 	for q in OS.get_environment("LZ_TAPS").split(";", false):
 		await get_tree().create_timer(0.5).timeout
 		var a := q.split(":")
-		if a[0] == "duel":
+		if a[0] == "bomb":
+			var cc := monde.case_de(cam.cible)
+			_bombardier(cc.x, cc.y)
+		elif a[0] == "duel":
 			S.duel = {"s": moi, "poi": 0, "ids": S.ents.filter(func(e): return e.s == moi and not e.isb and e.t != "drone").map(func(e): return e.id)}
 		elif a[0] == "t": tactique._tape(Vector2(float(a[1]), float(a[2])))
 		elif a[0] == "tfin": tactique._fin_tour()
