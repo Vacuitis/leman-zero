@@ -312,6 +312,53 @@ func _conteneur(parent: Node3D, nom: String, longueur: float, pos: Vector3, lace
 	return tz * e
 
 # Pose un modèle fabriqué (tiers/meshy) centré, au sol, à la largeur voulue. `enfonce` : part de la hauteur enterrée (dalle du modèle).
+# La tourelle fabriquée est d'un seul bloc : on la coupe à l'horizontale, le socle reste fixe
+# et seule la tête (canons) pivote. Renvoie le nœud qui tourne.
+const COUPE_TOURELLE := 0.17
+var _tourelle_coupee: Array = []
+func _coupe_tourelle(corps: Node3D, piv: Node3D) -> Node3D:
+	var trouves := piv.find_children("*", "MeshInstance3D", true, false)
+	if trouves.is_empty(): return piv
+	var mi: MeshInstance3D = trouves[0]
+	if _tourelle_coupee.is_empty():
+		var arr := mi.mesh.surface_get_arrays(0)
+		var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var bas := PackedInt32Array()
+		var haut := PackedInt32Array()
+		for i in range(0, I.size(), 3):
+			var dessus := P[I[i]].y > COUPE_TOURELLE and P[I[i + 1]].y > COUPE_TOURELLE and P[I[i + 2]].y > COUPE_TOURELLE
+			if dessus:
+				haut.append(I[i]); haut.append(I[i + 1]); haut.append(I[i + 2])
+			else:
+				bas.append(I[i]); bas.append(I[i + 1]); bas.append(I[i + 2])
+		if haut.size() < 300 or bas.size() < 300: return piv
+		for idx in [bas, haut]:
+			var a2 := arr.duplicate()
+			a2[Mesh.ARRAY_INDEX] = idx
+			var am := ArrayMesh.new()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+			am.surface_set_material(0, mi.mesh.surface_get_material(0))
+			_tourelle_coupee.append(am)
+	var mat0 := mi.get_surface_override_material(0)
+	mi.mesh = _tourelle_coupee[0]
+	mi.set_surface_override_material(0, mat0)
+	var tete := Node3D.new()
+	tete.transform = piv.transform
+	corps.add_child(tete)
+	var m2 := MeshInstance3D.new()
+	m2.mesh = _tourelle_coupee[1]
+	m2.material_override = mi.material_override
+	m2.set_surface_override_material(0, mat0)
+	tete.add_child(m2)
+	var rel := Transform3D()
+	var q: Node = mi
+	while q != piv and q != null:
+		rel = (q as Node3D).transform * rel
+		q = q.get_parent()
+	m2.transform = rel
+	return tete
+
 func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap := 0.0, enfonce := 0.0) -> Vector3:
 	var src: Node3D = (load(MESHY + nom + ".glb") as PackedScene).instantiate()
 	var acc0: Array = []
@@ -390,14 +437,14 @@ func _batiment(t: String, col: Color) -> Dictionary:
 	elif t == "tourelle":
 		cyl(corps, 0.62, 1.0, Vector3(0, 0.6, 0), metal, 0.48)
 		_meshy(corps, "tourelle", 2.2, Vector3(0, 1.05, 0))
-		var tete: Node3D = corps.get_child(corps.get_child_count() - 1)
+		var socle: Node3D = corps.get_child(corps.get_child_count() - 1)
 		f.neons.append(cyl(corps, 0.66, 0.08, Vector3(0, 1.05, 0), neon, -1.0, false))
-		f.tour = tete
+		f.tour = _coupe_tourelle(corps, socle)
 		f.haut = 2.6
 	return f
 
 var _tex_rond: GradientTexture2D
-func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8) -> void:
+func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8, opacite := 0.25, nombre := 14) -> void:
 	if _tex_rond == null:
 		_tex_rond = GradientTexture2D.new()
 		var g0 := Gradient.new()
@@ -428,7 +475,7 @@ func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8) -> void:
 	pm.scale_curve = ct
 	var gr := Gradient.new()
 	gr.set_color(0, Color(col.r, col.g, col.b, 0.0))
-	gr.add_point(0.15, Color(col.r, col.g, col.b, 0.25))
+	gr.add_point(0.15, Color(col.r, col.g, col.b, opacite))
 	gr.set_color(2, Color(col.r, col.g, col.b, 0.0))
 	var gt := GradientTexture1D.new()
 	gt.gradient = gr
@@ -446,7 +493,7 @@ func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8) -> void:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	q.material = m
 	g.draw_pass_1 = q
-	g.amount = 14
+	g.amount = nombre
 	g.lifetime = 4.0
 	g.preprocess = 4.0
 	g.position = p
@@ -671,7 +718,6 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 		n.scale = Vector3(k, k, k)
 		if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.2, 0), 0.8)
 		return
-	if f.t == "noyau": return
 	var col: Color = COUL[S.fac[f.s]]
 	var L: float = f.z * E
 	f["ky"] = 1.0 + 0.1 * (nv - 1)
@@ -876,6 +922,18 @@ func _affiche(dt: float) -> void:
 					f["ta_v"] = float(f.ta)
 				f.ta_v = lerp_angle(f.ta_v, f.ta, minf(1.0, dt * 8.0))
 				tr.global_basis = Basis(Vector3.UP, PI / 2 - f.ta_v) * (f.tour0 as Basis)
+			# bâtiment très abîmé : fumée noire et lueur de feu, qui cessent une fois réparé
+			var brule = f.get("brule")
+			if f.hp < 0.5 and f.prog >= 1.0 and brule == null:
+				var hb := Node3D.new()
+				n.add_child(hb)
+				var Lb: float = f.z * E
+				fumee(hb, Vector3(Lb * 0.18, f.haut * 0.7, -Lb * 0.12), Color(0.05, 0.045, 0.05), 3.0, 0.75, 22)
+				fumee(hb, Vector3(-Lb * 0.2, f.haut * 0.45, Lb * 0.15), Color(1.0, 0.45, 0.08), 1.5, 0.9, 20)
+				f["brule"] = hb
+			elif brule != null and f.hp > 0.62:
+				(brule as Node3D).queue_free()
+				f["brule"] = null
 			var eteint: bool = f.sab == 1 or f.get("emp", false)
 			var cligne: bool = eteint and fmod(temps * 3.0 + id, 1.0) < 0.6
 			for ne in f.neons: (ne as Node3D).visible = not eteint or not cligne
@@ -1875,6 +1933,9 @@ func _capture() -> void:
 		cam.lacet = v[4]
 		cam.tangage = v[5]
 	var ex := OS.get_environment("LZ_EXP")
+	if ex == "abime":
+		for e in S.ents:
+			if e.isb: e.hp = e.mhp * 0.4
 	if ex == "sansombre": monde.soleil.shadow_enabled = false
 	if ex == "ortho": monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	if ex == "sanslueur": monde.env.glow_enabled = false
