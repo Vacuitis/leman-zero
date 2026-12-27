@@ -690,6 +690,7 @@ func vision() -> void:
 func sees(s: int, e: Dictionary) -> bool:
 	var V: PackedByteArray = vis[s]
 	if V[clampi(int(e.y), 0, N - 1) * N + clampi(int(e.x), 0, N - 1)] == 1: return true
+	if e.get("rev", 0.0) > t: return true
 	if e.isb:
 		var z: int = T[e.t].size
 		if z > 1:
@@ -744,6 +745,7 @@ func shoot(u: Dictionary, e: Dictionary) -> void:
 	var fe: Dictionary = T[e.t]
 	var v: float = d.dmg * power1(u) * MULT[d.w][fe.arm]
 	u.cd = d.cd * (0.92 + rnd() * 0.16)
+	u["rev"] = t + 2.5     # qui tire se dévoile un instant, même depuis le brouillard
 	ev.append({"k": "shot", "w": d.w, "s": u.s, "id": u.id, "t": u.t, "x": u.x, "y": u.y, "x2": e.x, "y2": e.y, "id2": e.id, "a2": 1 if fe.arm == "air" else 0, "b2": fe.b})
 	if d.w == "pla":
 		var fl := 0.5 + hyp(e.x - u.x, e.y - u.y) * 0.1

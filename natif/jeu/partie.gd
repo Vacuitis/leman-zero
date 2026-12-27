@@ -846,7 +846,7 @@ func _ouvre_duel() -> void:
 	sauver_si_possible()
 	tactique = Tactique.new()
 	tactique.partie = self
-	tactique.combat = Tac.depuis(gr, S.tick + S.graine)
+	tactique.combat = Tac.depuis(gr, S.tick + S.graine, -1.0, [Sim.FACTIONS[S.fac[moi]].troops[0], Sim.FACTIONS[S.fac[moi]].troops[1]])
 	add_child(tactique)
 	hud.racine.visible = false
 	cam.bloque = true
@@ -1179,7 +1179,7 @@ func _pluie() -> void:
 func regle_qualite(q: int) -> void:
 	qualite = q
 	var vp := get_viewport()
-	vp.scaling_3d_scale = [0.6, 0.8, 0.9][q]
+	vp.scaling_3d_scale = [0.6, 0.72, 0.9][q]
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]
 	monde.env.glow_enabled = q >= 1
 	monde.soleil.shadow_enabled = q >= 1
@@ -1200,7 +1200,7 @@ func _mesure(dt: float) -> void:
 			t_cpu = lerpf(t_cpu, RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu(), 0.3)
 			t_gpu = lerpf(t_gpu, RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.3)
 			t_proc = lerpf(t_proc, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.3)
-			diag = "Mesures : %d images/s (pire %d), qualité %s\njeu %.0f ms, préparation de l'image %.0f ms, carte graphique %.0f ms\n%d objets, %d appels, règles %.0f ms" % [roundi(ips), roundi(ips_min), ["basse", "moyenne", "haute"][qualite], t_proc, t_cpu, t_gpu, int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), pas_ms]
+			diag = "Mesures : %d images/s (pire %d), qualité %s\njeu %.0f ms, préparation de l'image %.0f ms, carte graphique %.0f ms\n%d objets, %d appels, %d k triangles, règles %.0f ms" % [roundi(ips), roundi(ips_min), ["basse", "moyenne", "haute"][qualite], t_proc, t_cpu, t_gpu, int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), pas_ms]
 		# Qualité automatique : on baisse après 3 secondes de suite sous 38 images/s (un à-coup isolé ne compte pas),
 		# on retente le cran du dessus après 20 secondes très fluides, et on y renonce s'il a déjà échoué.
 		if auto_q and not pause and Engine.get_frames_drawn() > 300:
@@ -1488,13 +1488,19 @@ func action(k: String, arg = null) -> void:
 			auto_q = false
 			regle_qualite((qualite + 2) % 3)
 		"armee":
+			# Un second appui sur « Armée » (ou un appui quand le commando est déjà choisi) ajoute le commando au groupe.
+			var avec := false
+			for id in sel:
+				var f0 = vus.get(id)
+				if f0 != null and f0.s == moi and not f0.isb: avec = true
 			mode = ""
 			cam.bloque = false
 			sel = []
 			selb = 0
 			for id in vus:
 				var f: Dictionary = vus[id]
-				if f.s == moi and not f.isb and f.t != "drone" and f.t != "explo": sel.append(id)
+				if f.s == moi and not f.isb and f.t != "drone" and not f.mort and (avec or f.t != "explo"): sel.append(id)
+			hud.dit("Armée et commando sélectionnés" if avec else "Armée sélectionnée (appuie encore pour ajouter le commando)")
 		"zone":
 			mode = "" if mode == "zone" else "zone"
 			cam.bloque = mode == "zone"

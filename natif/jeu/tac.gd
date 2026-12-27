@@ -3,10 +3,10 @@ extends RefCounted
 # Règles du combat au tour par tour contre le gardien d'un lieu (sans affichage, pour pouvoir le simuler).
 # Camp 0 = l'attaquant (commando et son escorte), camp 1 = le gardien et ses sentinelles.
 
-const W := 9
-const H := 6
+const W := 10
+const H := 7
 # Force du gardien selon la taille du groupe, réglée par simulation (outils/essai_tac.gd) pour qu'un jeu moyen gagne une fois sur deux.
-const FORCES := [1.02, 1.02, 0.93, 0.87, 0.87, 0.87, 0.87, 0.87]
+const FORCE := 1.0
 const CAISSE := 1          # caisse : abrite à moitié des tirs l'unité qui s'y colle
 const BARIL := 2           # baril : explose quand on tire dessus, blesse tout ce qui le touche
 const SOUFFLE := 0.3       # part des points de vie maximum perdue dans une explosion
@@ -17,14 +17,23 @@ var tour := 0             # camp qui joue
 var n_tour := 1
 var alea := RandomNumberGenerator.new()
 var second_souffle := true
+var assaut := [true, true]   # le camp charge-t-il ce tour, ou s'approche-t-il en restant hors de portée ?
 
 static func fiche(camp: int, t: String, nom: String, hp: float, mhp: float, pm: int, po: int, dmg: float, id := 0) -> Dictionary:
 	return {"id": id, "camp": camp, "t": t, "n": nom, "x": 0, "y": 0, "hp": hp, "mhp": mhp, "pm": pm, "po": po, "dmg": dmg, "bouge": false, "agi": false, "chef": false}
 
 # Construit le combat à partir des unités de la partie (dictionnaires de Sim).
-static func depuis(ents: Array, graine: int, force := -1.0) -> Tac:
+# Toujours trois contre trois : si le groupe compte moins de trois unités, le lieu prête des renforts (`renforts` = leurs types),
+# qui n'existent que le temps du combat (id 0).
+static func depuis(ents0: Array, graine: int, force := -1.0, renforts: Array = []) -> Tac:
 	var c := Tac.new()
-	if force < 0: force = FORCES[clampi(ents.size(), 1, 7)]
+	if force < 0: force = FORCE
+	var ents: Array = ents0.slice(0, 3)
+	var kr := 0
+	while ents.size() < 3 and not renforts.is_empty():
+		var tr: String = renforts[kr % renforts.size()]
+		kr += 1
+		ents.append({"t": tr, "id": 0, "hp": float(Sim.T[tr].hp), "mhp": float(Sim.T[tr].hp)})
 	c.alea.seed = graine
 	c.mur.resize(W * H)
 	var sh := 0.0
@@ -36,25 +45,25 @@ static func depuis(ents: Array, graine: int, force := -1.0) -> Tac:
 		if e.t == "explo": dmg *= 1.5
 		var u := fiche(0, e.t, d.n, e.hp, e.mhp, clampi(roundi(d.sp * 1.1), 2, 5), 1 if d.range <= 1.5 else clampi(roundi(d.range * 0.6), 2, 4), dmg, e.id)
 		u.chef = e.t == "explo"
-		u.x = k / H
-		u.y = [2, 3, 1, 4, 0, 5][k % H]
+		u.x = 0
+		u.y = [3, 1, 5][k % 3]
 		c.us.append(u)
 		sh += e.hp
 		sd += dmg
 		k += 1
 	# Le gardien : sa force suit celle du groupe qui l'attaque.
-	var n_sent := clampi(ents.size() - 1, 1, 2)
+	var n_sent := 2
 	var hg := sh * force
 	var dg := sd * force
-	var chef := fiche(1, "gardien", "Gardien", hg * 0.55, hg * 0.55, 3, 1, dg * 0.5)
+	var chef := fiche(1, "gardien", "Gardien", hg * 0.55, hg * 0.55, 4, 1, dg * 0.5)
 	chef.chef = true
 	chef.x = W - 1
-	chef.y = 2
+	chef.y = 3
 	c.us.append(chef)
 	for i in n_sent:
 		var s := fiche(1, "sentinelle", "Sentinelle", hg * 0.45 / n_sent, hg * 0.45 / n_sent, 3, 3, dg * 0.5 / n_sent)
-		s.x = W - 1 - (i / 3)
-		s.y = [4, 1, 5, 0][i]
+		s.x = W - 1
+		s.y = [5, 1][i]
 		c.us.append(s)
 	# quelques obstacles au milieu du terrain
 	var pose := 0
@@ -62,6 +71,7 @@ static func depuis(ents: Array, graine: int, force := -1.0) -> Tac:
 	while pose < 8 and essais < 80:
 		essais += 1
 		var x := 2 + c.alea.randi() % (W - 4)
+		if essais < 40 and pose < 2 and x != (3 if pose == 0 else W - 4): continue
 		var y := c.alea.randi() % H
 		if c.mur[y * W + x] == 0 and c.en(x, y) == null:
 			c.mur[y * W + x] = BARIL if pose % 2 == 1 else CAISSE
@@ -193,11 +203,15 @@ func fin_tour() -> void:
 		u.agi = false
 
 # Un coup de l'ordinateur pour une unité : {u, x, y, cible} (cible peut être null).
-func coup_ia(u: Dictionary) -> Dictionary:
+# `fixe` : l'unité ne bouge pas (sert à simuler un joueur prudent qui attend et tire).
+func coup_ia(u: Dictionary, fixe := false) -> Dictionary:
 	var at := atteignables(u)
+	if fixe: at = {Vector2i(u.x, u.y): 0}
+	var charge: bool = assaut[u.camp] or fixe
 	var best := {"u": u, "x": u.x, "y": u.y, "cible": null}
 	var note := -1e9
 	for p in at:
+		if not charge and expose(u.camp, p.x, p.y): continue
 		var cs := cibles(u, p.x, p.y)
 		var proche := 99
 		var danger := 0
@@ -223,18 +237,47 @@ func coup_ia(u: Dictionary) -> Dictionary:
 				best = {"u": u, "x": p.x, "y": p.y, "cible": null}
 		else:
 			for v in cs:
-				var n: float = (60.0 if v.hp <= u.dmg else 0.0) + 30.0 * u.dmg / v.mhp + (8.0 if v.chef else 0.0) - (danger * 3.0 if u.po > 1 else 0.0) + alea.randf() * 2.0
+				var n: float = (60.0 if v.hp <= u.dmg else 0.0) + 30.0 * u.dmg / v.mhp + 14.0 * (1.0 - v.hp / v.mhp) + (8.0 if v.chef else 0.0) - (danger * 3.0 if u.po > 1 else 0.0) + alea.randf() * 2.0
 				if n > note:
 					note = n
 					best = {"u": u, "x": p.x, "y": p.y, "cible": v}
 	return best
 
+# Une case est exposée si un adversaire peut y frapper sans même se déplacer.
+func expose(camp: int, x: int, y: int) -> bool:
+	var f := {"x": x, "y": y}
+	for v in us:
+		if v.hp > 0 and v.camp != camp and portee(v, v.x, v.y, f): return true
+	return false
+
+func _proche(camp: int, x: int, y: int) -> int:
+	var r := 99
+	for v in us:
+		if v.hp > 0 and v.camp != camp: r = mini(r, absi(v.x - x) + absi(v.y - y))
+	return r
+
+# À appeler au début du tour d'un camp joué par l'ordinateur. Le groupe avance ensemble en restant hors de portée,
+# puis charge d'un seul coup : dès qu'une de ses unités peut frapper, ou quand plus personne ne peut s'approcher à l'abri.
+func prepare_tour(camp: int) -> void:
+	var peut_frapper := false
+	var peut_avancer := false
+	for u in us:
+		if u.hp <= 0 or u.camp != camp: continue
+		var d0 := _proche(camp, u.x, u.y)
+		var at := atteignables(u)
+		for p in at:
+			if not cibles(u, p.x, p.y).is_empty(): peut_frapper = true
+			elif not expose(camp, p.x, p.y) and _proche(camp, p.x, p.y) < d0: peut_avancer = true
+	assaut[camp] = peut_frapper or not peut_avancer
+
 # Joue une partie entière ordinateur contre ordinateur : renvoie le camp vainqueur.
-func auto() -> int:
+# `prudent` : l'attaquant ne bouge jamais et tire sur ce qui vient à sa portée.
+func auto(prudent := false) -> int:
 	while vainqueur() == -1 and n_tour < 60:
+		prepare_tour(tour)
 		for u in us.duplicate():
 			if u.hp <= 0 or u.camp != tour: continue
-			var c := coup_ia(u)
+			var c := coup_ia(u, prudent and tour == 0)
 			bouge(u, c.x, c.y)
 			if c.has("baril"): explose(u, c.baril, [])
 			elif c.cible != null: frappe(u, c.cible)

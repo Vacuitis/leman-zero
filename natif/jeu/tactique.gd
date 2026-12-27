@@ -165,7 +165,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 40.0
 	add_child(cam)
-	cam.position = O + Vector3(0, 21.0, 15.5)
+	cam.position = O + Vector3(0, 23.6, 17.4)
 	cam.look_at(O + Vector3(0, 0, 0.8))
 	cam.make_current()
 	_interface()
@@ -309,6 +309,7 @@ func _fin_tour() -> void:
 	occupe = true
 	choisi = null
 	combat.fin_tour()
+	combat.prepare_tour(1)
 	_rafraichit()
 	for u in combat.us.duplicate():
 		if u.hp <= 0 or u.camp != 1: continue
@@ -328,6 +329,7 @@ func _auto() -> void:
 		if occupe or combat.tour != 0: return
 		occupe = true
 		choisi = null
+		combat.prepare_tour(0)
 		for u in combat.us.duplicate():
 			if u.hp <= 0 or u.camp != 0: continue
 			var c := combat.coup_ia(u)
