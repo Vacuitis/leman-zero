@@ -74,6 +74,10 @@ var ips_min := 999.0
 var t_cpu := 0.0
 var t_gpu := 0.0
 var t_proc := 0.0
+var jeu_somme := 0.0
+var jeu_pointe := 0.0
+var jeu_moy := 0.0
+var jeu_max := 0.0
 var pluie: GPUParticles3D
 var marques: Array = []
 var hud_sale := true
@@ -673,6 +677,7 @@ func _fil_boucle() -> void:
 		verrou.unlock()
 
 func _process(dt: float) -> void:
+	var t_debut := Time.get_ticks_usec()
 	if sons != null and cam != null: sons.centre = cam.cible
 	if tache != -1:
 		verrou.lock()
@@ -697,6 +702,10 @@ func _process(dt: float) -> void:
 	if t_garde > 60.0 and not pause and not fini: sauver()
 	t_sync += dt
 	_affiche(dt)
+	# temps réellement passé dans le code du jeu pour cette image (moyenne et pointe sur une seconde)
+	var d_ms := (Time.get_ticks_usec() - t_debut) / 1000.0
+	jeu_somme += d_ms
+	jeu_pointe = maxf(jeu_pointe, d_ms)
 	_mesure(dt)
 
 func _apres_pas() -> void:
@@ -1188,13 +1197,17 @@ func _mesure(dt: float) -> void:
 	n_mes += 1
 	if t_mes >= 1.0:
 		ips = n_mes / t_mes
+		jeu_moy = jeu_somme / maxf(1.0, n_mes)
+		jeu_max = jeu_pointe
+		jeu_somme = 0.0
+		jeu_pointe = 0.0
 		if not pause and Engine.get_frames_drawn() > 30:
 			ips_min = minf(ips_min, ips)
 			var rid := get_viewport().get_viewport_rid()
 			t_cpu = lerpf(t_cpu, RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu(), 0.3)
 			t_gpu = lerpf(t_gpu, RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.3)
 			t_proc = lerpf(t_proc, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.3)
-			diag = "Mesures : %d images/s (pire %d), qualité %s\njeu %.0f ms, préparation de l'image %.0f ms, carte graphique %.0f ms\n%d objets, %d appels, %d k triangles, règles %.0f ms" % [roundi(ips), roundi(ips_min), ["basse", "moyenne", "haute"][qualite], t_proc, t_cpu, t_gpu, int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), pas_ms]
+			diag = "Mesures : %d images/s (pire %d), qualité %s\njeu %.1f ms (pointe %.0f), préparation de l'image %.0f ms, carte graphique %.0f ms\n%d objets, %d appels, %d k triangles, règles %.0f ms" % [roundi(ips), roundi(ips_min), ["basse", "moyenne", "haute"][qualite], jeu_moy, jeu_max, t_cpu, t_gpu, int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), pas_ms]
 		# Qualité automatique : on baisse après 3 secondes de suite sous 38 images/s (un à-coup isolé ne compte pas),
 		# on retente le cran du dessus après 20 secondes très fluides, et on y renonce s'il a déjà échoué.
 		if auto_q and not pause and Engine.get_frames_drawn() > 300:
