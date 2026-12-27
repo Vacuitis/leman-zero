@@ -116,9 +116,27 @@ func _ready() -> void:
 	m_tir = _voile_mat(Color(1.0, 0.15, 0.1, 0.5))
 	m_sel = _voile_mat(Color(1.0, 0.85, 0.3, 0.8))
 	var m_rouge := partie.mat_neon(Color(1.0, 0.25, 0.1), 2.5)
+	# Les dalles : deux objets seulement (un par teinte) au lieu d'un par case.
+	for k in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var bm := BoxMesh.new()
+		bm.size = Vector3(C * 0.96, 0.14, C * 0.96)
+		bm.material = dalles[k]
+		mm.mesh = bm
+		mm.instance_count = (Tac.W * Tac.H + 1 - k) / 2
+		var n := 0
+		for y in Tac.H:
+			for x in Tac.W:
+				if (x + y) % 2 != k: continue
+				mm.set_instance_transform(n, Transform3D(Basis(), pos(x, y, -0.07)))
+				n += 1
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 	for y in Tac.H:
 		for x in Tac.W:
-			partie.boite(self, Vector3(C * 0.96, 0.14, C * 0.96), pos(x, y, -0.07), dalles[(x + y) % 2], false)
 			var q := MeshInstance3D.new()
 			var pm := PlaneMesh.new()
 			pm.size = Vector2(C * 0.9, C * 0.9)
@@ -237,6 +255,7 @@ func _rafraichit() -> void:
 		for v in combat.cibles(choisi): (cases[v.y * Tac.W + v.x] as MeshInstance3D).material_override = m_tir
 		for b in combat.barils(choisi): (cases[b.y * Tac.W + b.x] as MeshInstance3D).material_override = m_tir
 		txt = "%s : %d points de vie, frappe %d, portée %d, déplacement %d.%s" % [choisi.n, ceili(choisi.hp), roundi(choisi.dmg), choisi.po, choisi.pm, "  A déjà frappé ce tour." if choisi.agi else ""]
+	for c in cases: (c as MeshInstance3D).visible = (c as MeshInstance3D).material_override != m_base      # un voile vide ne coûte plus rien
 	aide.text = txt
 	titre.text = ("Combat contre le gardien, tour %d : à toi" % combat.n_tour) if combat.tour == 0 else "Le gardien joue…"
 	b_fin.disabled = combat.tour != 0 or occupe
