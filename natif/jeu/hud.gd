@@ -194,15 +194,56 @@ func montre_pause(oui: bool) -> void:
 	arme_abandon = 0.0
 
 func fin(gagne: bool, S: Sim) -> void:
-	var c := _voile("VICTOIRE" if gagne else "DÉFAITE", Color(0.3, 1.0, 0.5) if gagne else Color(1.0, 0.3, 0.25))
+	var teinte := Color(0.3, 1.0, 0.5) if gagne else Color(1.0, 0.3, 0.25)
+	var c := _voile("VICTOIRE" if gagne else "DÉFAITE", teinte)
 	voile_fin = c.get_parent()
+	(voile_fin as ColorRect).color = Color(0, 0, 0.03, 0.5)      # on laisse voir le champ de bataille, la caméra tourne autour
+	c.add_theme_constant_override("separation", 20)
+	var titre := c.get_child(0) as Label
+	titre.add_theme_font_size_override("font_size", 92)
+	titre.add_theme_color_override("font_outline_color", Color(teinte.r * 0.25, teinte.g * 0.25, teinte.b * 0.25, 0.9))
+	titre.add_theme_constant_override("outline_size", 16)
 	var st: Dictionary = S.st[partie.moi]
-	var l := Label.new()
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 22)
-	l.text = "Durée %d min %02d s%s\nUnités formées %d, perdues %d\nEnnemis détruits %d, bâtiments rasés %d\nLumen récolté %d" % [int(S.t) / 60, int(S.t) % 60, " (mort subite)" if S.over.sd == 1 else "", st.made, st.lost, st.kill, st.razed, int(st.lum)]
-	c.add_child(l)
-	c.add_child(bouton("Retour au menu", partie.action.bind("menu"), Vector2(360, 66)))
+	var sous := Label.new()
+	sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sous.add_theme_font_size_override("font_size", 22)
+	sous.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	sous.text = "Partie de %d min %02d s%s" % [int(S.t) / 60, int(S.t) % 60, ", terminée en mort subite" if S.over.sd == 1 else ""]
+	c.add_child(sous)
+	var rang := HBoxContainer.new()
+	rang.alignment = BoxContainer.ALIGNMENT_CENTER
+	rang.add_theme_constant_override("separation", 14)
+	c.add_child(rang)
+	for d in [["Unités formées", st.made], ["Unités perdues", st.lost], ["Ennemis détruits", st.kill], ["Bâtiments rasés", st.razed], ["Lumen récolté", int(st.lum)]]:
+		var tuile := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.03, 0.05, 0.1, 0.82)
+		sb.border_color = Color(teinte.r, teinte.g, teinte.b, 0.7)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(14)
+		tuile.add_theme_stylebox_override("panel", sb)
+		tuile.custom_minimum_size = Vector2(190, 0)
+		var vb := VBoxContainer.new()
+		tuile.add_child(vb)
+		var n := Label.new()
+		n.text = str(d[1])
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.add_theme_font_size_override("font_size", 40)
+		n.add_theme_color_override("font_color", teinte.lerp(Color.WHITE, 0.45))
+		vb.add_child(n)
+		var e := Label.new()
+		e.text = d[0]
+		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		e.add_theme_font_size_override("font_size", 17)
+		e.add_theme_color_override("font_color", Color(0.7, 0.78, 0.9))
+		vb.add_child(e)
+		rang.add_child(tuile)
+	var b := bouton("Retour au menu", partie.action.bind("menu"), Vector2(360, 66))
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	c.add_child(b)
+	voile_fin.modulate.a = 0.0
+	voile_fin.create_tween().tween_property(voile_fin, "modulate:a", 1.0, 1.2)
 
 func dit(texte: String, fort := false) -> void:
 	if messages.get_child_count() > 4: messages.get_child(0).queue_free()

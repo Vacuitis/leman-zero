@@ -945,8 +945,11 @@ func _apres_pas() -> void:
 		fini = true
 		DirAccess.remove_absolute(SAUVEGARDE)
 		hud.fin(S.over.win == moi, S)
+		cam.bloque = true
+		cam.dist = clampf(cam.dist, 24.0, 34.0)
 
 func _affiche(dt: float) -> void:
+	if fini: cam.lacet += dt * 0.12      # fin de partie : la caméra tourne lentement autour du champ de bataille
 	portee_vue = cam.dist * 1.9 + 14.0
 	var k := clampf(t_sync / Sim.DT, 0.0, 1.0)
 	var na := 0
@@ -2100,6 +2103,10 @@ func _capture() -> void:
 		if a[0] == "bomb":
 			var cc := monde.case_de(cam.cible)
 			_bombardier(cc.x, cc.y)
+		elif a[0] == "fin":      # essai : écran de fin (victoire)
+			fini = true
+			S.over = {"win": moi, "t": S.t, "sd": 0}
+			hud.fin(true, S)
 		elif a[0] == "boum":      # essai : destruction d'un bâtiment fictif sous la caméra
 			var cb := monde.case_de(cam.cible)
 			_evenement({"k": "die", "b": true, "z": 3, "t": "usine", "x": cb.x + 3.0, "y": cb.y + 3.0, "id": -5, "s": 0})
