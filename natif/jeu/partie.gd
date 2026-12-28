@@ -978,6 +978,11 @@ func _postes_cree() -> void:
 		# pièces à la couleur du propriétaire : un seul matériau, recoloré à chaque prise
 		var mat: StandardMaterial3D = mat_neon(GRIS_NEUTRE, 4.0).duplicate()
 		boite(n, Vector3(1.9, 1.0, 0.06), Vector3(1.0, 7.7, -1.6), mat, false)
+		boite(n, Vector3(1.9, 0.14, 0.08), Vector3(1.0, 7.0, -1.6), mat_neon(Color(1.0, 0.78, 0.2), 4.0), false)
+		var mfa: StandardMaterial3D = mat.duplicate()
+		mfa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mfa.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		var fais := cyl(n, 0.13, 30.0, Vector3(0, 23.5, -1.6), mfa, 0.04, false)
 		var tm := TorusMesh.new()
 		tm.inner_radius = Sim.POSTE_R * E - 0.12
 		tm.outer_radius = Sim.POSTE_R * E
@@ -1002,8 +1007,12 @@ func _postes_cree() -> void:
 		n.add_child(blindage)
 		for k in 8:
 			var a := k * PI / 4
-			var pl := boite(blindage, Vector3(2.6, 1.5, 0.22), Vector3(sin(a), 0, cos(a)) * 4.55 + Vector3(0, 0.9, 0), mat_metal(Color(0.2, 0.21, 0.26)), false)
+			var pl := boite(blindage, Vector3(2.6, 1.5, 0.22), Vector3(sin(a), 0, cos(a)) * 4.55 + Vector3(0, 0.9, 0), mat_metal(Color(0.34, 0.36, 0.42)), false)
 			pl.rotation = Vector3(-0.3, a, 0)
+			var li := boite(blindage, Vector3(2.6, 0.12, 0.26), Vector3(sin(a), 0, cos(a)) * 4.32 + Vector3(0, 1.62, 0), mat, false)
+			li.rotation = Vector3(-0.3, a, 0)
+			var ch := boite(blindage, Vector3(0.9, 0.5, 0.26), Vector3(sin(a), 0, cos(a)) * 4.6 + Vector3(0, 0.75, 0), mat_neon(Color(1.0, 0.78, 0.2), 4.0), false)
+			ch.rotation = Vector3(-0.3, a, 0)
 		var atelier := Node3D.new()
 		n.add_child(atelier)
 		var vert := mat_neon(Color(0.3, 1.0, 0.5), 5.0)
@@ -1012,7 +1021,7 @@ func _postes_cree() -> void:
 		var texte := enseigne(n, "AVANT-POSTE", Vector3(0, 9.3, 0), GRIS_NEUTRE, 110)
 		var lum := lampe(n, Vector3(0, 4.5, 2.5), GRIS_NEUTRE, 12.0, 2.5)
 		_detail(n, 0.6)
-		postes_vus.append({"n": n, "mat": mat, "tours": tours, "blindage": blindage, "atelier": atelier, "texte": texte, "lampe": lum})
+		postes_vus.append({"n": n, "mat": mat, "faisceau": mfa, "tours": tours, "blindage": blindage, "atelier": atelier, "texte": texte, "lampe": lum})
 		_poste_maj(i)
 
 func _poste_maj(i: int) -> void:
@@ -1021,6 +1030,8 @@ func _poste_maj(i: int) -> void:
 	var col: Color = COUL[S.fac[P.s]] if P.s >= 0 else GRIS_NEUTRE
 	(v.mat as StandardMaterial3D).albedo_color = col
 	(v.mat as StandardMaterial3D).emission = col
+	(v.faisceau as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.28 if P.s >= 0 else 0.1)
+	(v.faisceau as StandardMaterial3D).emission = col
 	(v.texte as Label3D).modulate = col
 	(v.lampe as OmniLight3D).light_color = col
 	for k in 4: (v.tours[k] as Node3D).visible = k % 2 == 0 or (P.s >= 0 and P.lv >= 1)
@@ -1035,7 +1046,16 @@ func _poste_evenement(q: Dictionary) -> void:
 		var col: Color = COUL[S.fac[P.s]] if P.s >= 0 else GRIS_NEUTRE
 		var vers := monde.w(q.x, q.y, 0.9)
 		var a := atan2(vers.x - ici.x, vers.z - ici.z)
-		rayon(ici + Vector3(sin(a) * 3.2, 2.0, cos(a) * 3.2), vers, col.lerp(Color.WHITE, 0.4), 0.1)
+		# la tourelle visible la plus proche de la cible pivote et tire
+		var v0: Dictionary = postes_vus[q.i]
+		var mieux: Node3D = null
+		for tp in v0.tours:
+			if (tp as Node3D).visible and (mieux == null or (tp as Node3D).global_position.distance_squared_to(vers) < mieux.global_position.distance_squared_to(vers)): mieux = tp
+		var bouche := ici + Vector3(sin(a) * 3.2, 2.0, cos(a) * 3.2)
+		if mieux != null:
+			mieux.rotation.y = atan2(vers.x - mieux.global_position.x, vers.z - mieux.global_position.z) + PI / 2
+			bouche = mieux.global_position + Vector3(0, 1.5, 0)
+		rayon(bouche, vers, col.lerp(Color.WHITE, 0.4), 0.1)
 		sons.joue("laser", ici, -7.0, 0.07, 0.8)
 		return
 	_poste_maj(q.i)
