@@ -307,6 +307,20 @@ func _liste(S: Sim, moi: int) -> Array:
 	if onglet == 5: return ["e:caserne", "e:usine", "e:raffinerie", "e:tourelle", "noyau2", "noyau3"]
 	return ["drone", "noyau2", "noyau3", "blindage", "surtension", "soutes"]
 
+# Portrait d'une carte, tiré du modèle 3D (fabriqué par outils/portraits.tscn). null si la carte n'a pas de modèle.
+func _portrait(t: String, fac: String) -> Texture2D:
+	var noms: Array = []
+	if t.begins_with("e:"):
+		var b := t.substr(2)
+		noms = [b + "_" + fac + "_n2", b + "_" + fac, b]
+	elif t == "noyau2" or t == "noyau3": noms = ["noyau_" + fac + "_n" + t.right(1)]
+	elif t == "explo": noms = ["explo_" + fac]
+	else: noms = [t + "_" + fac, t]
+	for n in noms:
+		var ch: String = "res://portraits/" + n + ".png"
+		if ResourceLoader.exists(ch): return load(ch) as Texture2D
+	return null
+
 func _maj_cartes(S: Sim, moi: int) -> void:
 	var l := _liste(S, moi)
 	var sig := str(onglet) + str(l) + partie.mode
@@ -326,11 +340,18 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 			cartes["_pose"] = e
 		else:
 			for t in l:
-				var b := bouton("", partie.action.bind("carte", t), Vector2(150 if onglet == 4 else 122, 84))
-				b.add_theme_font_size_override("font_size", 15)
+				var img := _portrait(t, S.fac[moi])
+				var b := bouton("", partie.action.bind("carte", t), Vector2(150 if onglet == 4 else ((158 if onglet == 5 else 178) if img != null else 122), 84))
+				b.add_theme_font_size_override("font_size", (13 if onglet == 5 else 14) if img != null else 15)
+				if img != null:
+					b.icon = img
+					b.expand_icon = true
+					b.add_theme_constant_override("icon_max_width", 52 if onglet == 5 else 76)
+					b.add_theme_constant_override("h_separation", 2)
+					b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 				boite_cartes.add_child(b)
 				var x := bouton("–", partie.action.bind("annule_carte", t), Vector2(34, 30), Color(1.0, 0.4, 0.3))
-				x.position = Vector2(86, 2)
+				x.position = Vector2(b.custom_minimum_size.x - 36, 2)
 				x.visible = false
 				b.add_child(x)
 				cartes[t] = [b, x]
