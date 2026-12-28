@@ -474,18 +474,22 @@ func _batiment(t: String, col: Color) -> Dictionary:
 	return f
 
 var _tex_rond: GradientTexture2D
+func _rond() -> GradientTexture2D:
+	if _tex_rond != null: return _tex_rond
+	_tex_rond = GradientTexture2D.new()
+	var g0 := Gradient.new()
+	g0.set_color(0, Color(1, 1, 1, 1))
+	g0.set_color(1, Color(1, 1, 1, 0))
+	_tex_rond.gradient = g0
+	_tex_rond.fill = GradientTexture2D.FILL_RADIAL
+	_tex_rond.fill_from = Vector2(0.5, 0.5)
+	_tex_rond.fill_to = Vector2(1.0, 0.5)
+	_tex_rond.width = 64
+	_tex_rond.height = 64
+	return _tex_rond
+
 func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8, opacite := 0.25, nombre := 14) -> void:
-	if _tex_rond == null:
-		_tex_rond = GradientTexture2D.new()
-		var g0 := Gradient.new()
-		g0.set_color(0, Color(1, 1, 1, 1))
-		g0.set_color(1, Color(1, 1, 1, 0))
-		_tex_rond.gradient = g0
-		_tex_rond.fill = GradientTexture2D.FILL_RADIAL
-		_tex_rond.fill_from = Vector2(0.5, 0.5)
-		_tex_rond.fill_to = Vector2(1.0, 0.5)
-		_tex_rond.width = 64
-		_tex_rond.height = 64
+	_rond()
 	var g := GPUParticles3D.new()
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -1267,6 +1271,69 @@ func taillade(p: Vector3, col: Color, sens: float) -> void:
 	t.chain().tween_property(o, "scale", Vector3(1.3, 0.0, 0.0), 0.07)
 	t.chain().tween_callback(o.queue_free)
 
+# Débris de métal projetés par une destruction : ils retombent et disparaissent.
+func debris(p: Vector3, n := 14, force := 9.0, gros := 0.3) -> void:
+	if qualite == 0: return
+	var g := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 60.0
+	pm.initial_velocity_min = force * 0.45
+	pm.initial_velocity_max = force
+	pm.gravity = Vector3(0, -16, 0)
+	pm.angular_velocity_min = -400.0
+	pm.angular_velocity_max = 400.0
+	pm.scale_min = 0.4
+	pm.scale_max = 1.3
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = gros * 2.0
+	g.process_material = pm
+	var b := BoxMesh.new()
+	b.size = Vector3(gros, gros * 0.7, gros * 0.8)
+	b.material = mat_metal(Color(0.03, 0.03, 0.035))
+	g.draw_pass_1 = b
+	g.amount = n
+	g.lifetime = 1.5
+	g.one_shot = true
+	g.explosiveness = 1.0
+	g.position = p
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(g)
+	g.emitting = true
+	get_tree().create_timer(2.2).timeout.connect(g.queue_free)
+
+# Trace de brûlure laissée au sol, qui s'efface lentement. Vingt au plus : la plus ancienne est retirée.
+var _brulures: Array = []
+var _mat_brulure: StandardMaterial3D
+func brulure(p: Vector3, rayon: float) -> void:
+	if _mat_brulure == null:
+		_mat_brulure = StandardMaterial3D.new()
+		_mat_brulure.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_brulure.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		# disque plein au centre, bord fondu (le dégradé simple était trop pâle pour se voir sur le sol)
+		var gb := Gradient.new()
+		gb.set_color(0, Color(1, 1, 1, 1))
+		gb.add_point(0.55, Color(1, 1, 1, 0.9))
+		gb.set_color(2, Color(1, 1, 1, 0))
+		var tb := GradientTexture2D.new()
+		tb.gradient = gb
+		tb.fill = GradientTexture2D.FILL_RADIAL
+		tb.fill_from = Vector2(0.5, 0.5)
+		tb.fill_to = Vector2(1.0, 0.5)
+		tb.width = 128
+		tb.height = 128
+		_mat_brulure.albedo_texture = tb
+		_mat_brulure.albedo_color = Color(0.015, 0.012, 0.01, 0.88)
+		_mat_brulure.render_priority = 1
+	var q := PlaneMesh.new()
+	q.size = Vector2(2, 2) * rayon
+	var m := forme(self, q, Vector3(p.x, p.y + 0.3 + _brulures.size() * 0.004, p.z), _mat_brulure, false)
+	m.rotation.y = randf() * TAU
+	_brulures.append(m)
+	if _brulures.size() > 20:
+		var vieux: MeshInstance3D = _brulures.pop_front()
+		if is_instance_valid(vieux): vieux.queue_free()
+
 func explosion(p: Vector3, taille := 1.0) -> void:
 	if sons != null: sons.joue("explosion" if taille > 0.8 else "impact", p, 2.0 if taille > 1.4 else 0.0, 0.12)
 	eclair(p + Vector3(0, 1.5, 0), Color(1.0, 0.6, 0.25), 12.0 * taille + 6.0, 10.0, 0.6)
@@ -1356,8 +1423,15 @@ func _evenement(q: Dictionary) -> void:
 		else: tracer(de, vers, col)
 	elif k == "die":
 		if not _vu(q.x, q.y): return
-		if q.b: explosion(monde.w(q.x, q.y, 1.0), 0.9 + q.z * 0.5)
-		elif Sim.T[q.t].arm != "inf" or q.t == "explo": explosion(monde.w(q.x, q.y, 0.5), 0.6)
+		if q.b:
+			explosion(monde.w(q.x, q.y, 1.0), 0.9 + q.z * 0.5)
+			debris(monde.w(q.x, q.y, 1.2), 10 + int(q.z) * 8, 9.0 + q.z, 0.34)
+			brulure(monde.w(q.x, q.y, 0.0), q.z * E * 0.75)
+		elif Sim.T[q.t].arm != "inf" or q.t == "explo":
+			explosion(monde.w(q.x, q.y, 0.5), 0.6)
+			if q.t != "explo":
+				debris(monde.w(q.x, q.y, 0.7), 8, 6.5, 0.2)
+				brulure(monde.w(q.x, q.y, 0.0), 1.5)
 		var f = vus.get(q.id)
 		if f != null and f.humain: f["tombe"] = true
 	elif k == "gone":
@@ -2015,6 +2089,10 @@ func _capture() -> void:
 		if a[0] == "bomb":
 			var cc := monde.case_de(cam.cible)
 			_bombardier(cc.x, cc.y)
+		elif a[0] == "boum":      # essai : destruction d'un bâtiment fictif sous la caméra
+			var cb := monde.case_de(cam.cible)
+			_evenement({"k": "die", "b": true, "z": 3, "t": "usine", "x": cb.x + 3.0, "y": cb.y + 3.0, "id": -5, "s": 0})
+			_evenement({"k": "die", "b": false, "z": 0, "t": "char", "x": cb.x - 3.0, "y": cb.y + 3.0, "id": -6, "s": 0})
 		elif a[0] == "fx":      # essai : tous les effets d'armes côte à côte, relancés en boucle
 			Engine.time_scale = 0.15      # au ralenti, sinon les effets sont plus brefs qu'une image d'essai
 			var tm := Timer.new()
