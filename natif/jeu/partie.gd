@@ -488,7 +488,23 @@ func _rond() -> GradientTexture2D:
 	_tex_rond.height = 64
 	return _tex_rond
 
-func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8, opacite := 0.25, nombre := 14) -> void:
+var _tex_plein: GradientTexture2D
+func _rond_plein() -> GradientTexture2D:
+	if _tex_plein != null: return _tex_plein
+	var gb := Gradient.new()
+	gb.set_color(0, Color(1, 1, 1, 1))
+	gb.add_point(0.55, Color(1, 1, 1, 0.9))
+	gb.set_color(2, Color(1, 1, 1, 0))
+	_tex_plein = GradientTexture2D.new()
+	_tex_plein.gradient = gb
+	_tex_plein.fill = GradientTexture2D.FILL_RADIAL
+	_tex_plein.fill_from = Vector2(0.5, 0.5)
+	_tex_plein.fill_to = Vector2(1.0, 0.5)
+	_tex_plein.width = 128
+	_tex_plein.height = 128
+	return _tex_plein
+
+func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8, opacite := 0.25, nombre := 14, dense := false) -> void:
 	_rond()
 	var g := GPUParticles3D.new()
 	var pm := ParticleProcessMaterial.new()
@@ -520,7 +536,7 @@ func fumee(parent: Node3D, p: Vector3, col: Color, taille := 1.8, opacite := 0.2
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = _tex_rond
+	m.albedo_texture = _rond_plein() if dense else _tex_rond
 	m.vertex_color_use_as_albedo = true
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
@@ -974,6 +990,7 @@ func _affiche(dt: float) -> void:
 				n.add_child(hb)
 				var Lb: float = f.z * E
 				fumee(hb, Vector3(-Lb * 0.15, f.haut * 0.5, Lb * 0.1), Color(1.0, 0.45, 0.08), 1.2, 0.9, 9)
+				if qualite == 2: fumee(hb, Vector3(-Lb * 0.1, f.haut * 0.8, Lb * 0.05), Color(0.03, 0.03, 0.035), 2.0, 0.6, 8, true)
 				f["brule"] = hb
 				n_feux += 1
 			elif brule != null and (f.hp > 0.62 or qualite == 0):
@@ -1316,18 +1333,7 @@ func brulure(p: Vector3, rayon: float) -> void:
 		_mat_brulure.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat_brulure.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		# disque plein au centre, bord fondu (le dégradé simple était trop pâle pour se voir sur le sol)
-		var gb := Gradient.new()
-		gb.set_color(0, Color(1, 1, 1, 1))
-		gb.add_point(0.55, Color(1, 1, 1, 0.9))
-		gb.set_color(2, Color(1, 1, 1, 0))
-		var tb := GradientTexture2D.new()
-		tb.gradient = gb
-		tb.fill = GradientTexture2D.FILL_RADIAL
-		tb.fill_from = Vector2(0.5, 0.5)
-		tb.fill_to = Vector2(1.0, 0.5)
-		tb.width = 128
-		tb.height = 128
-		_mat_brulure.albedo_texture = tb
+		_mat_brulure.albedo_texture = _rond_plein()
 		_mat_brulure.albedo_color = Color(0.015, 0.012, 0.01, 0.88)
 		_mat_brulure.render_priority = 1
 	var q := PlaneMesh.new()
