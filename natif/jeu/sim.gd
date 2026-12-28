@@ -438,6 +438,7 @@ func gen_map() -> void:
 	# avant-postes : loin des bases, et en duel à peu près à égale distance des deux camps
 	postes = []
 	var npo := 2 + (1 if n > 2 else 0) + (1 if ech > 1.9 else 0)
+	if OS.get_environment("LZ_SANS_POSTES") != "": npo = 0      # essai : comparer l'équilibre avec et sans avant-postes
 	te = 0
 	while postes.size() < npo and te < 900:
 		te += 1
