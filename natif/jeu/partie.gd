@@ -50,6 +50,7 @@ var cible_sab := 0
 var assaut := true
 var mm_anneau: MultiMesh
 var mm_barre: MultiMesh
+var n_feux := 0
 var mm_grade: MultiMesh      # chevrons dorés au-dessus des unités et bâtiments de niveau 2 et 3
 var mat_or: StandardMaterial3D
 var mats := {}
@@ -110,6 +111,7 @@ func _ready() -> void:
 	if OS.get_environment("LZ_NIV") != "":
 		for c in S.niv.size():
 			for k in S.niv[c]: S.niv[c][k] = int(OS.get_environment("LZ_NIV"))
+			S.lv[c] = int(OS.get_environment("LZ_NIV"))
 	if OS.get_environment("LZ_TOUT") != "":
 		var tout := PackedByteArray()
 		tout.resize(S.N * S.N)
@@ -359,7 +361,7 @@ func _coupe_tourelle(corps: Node3D, piv: Node3D) -> Node3D:
 	m2.transform = rel
 	return tete
 
-func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap := 0.0, enfonce := 0.0) -> Vector3:
+func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap := 0.0, enfonce := 0.0, sombre := 0.38) -> Vector3:
 	var src: Node3D = (load(MESHY + nom + ".glb") as PackedScene).instantiate()
 	var acc0: Array = []
 	_boite_aabb(src, Transform3D(), acc0)
@@ -372,13 +374,13 @@ func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap 
 	piv.position = p
 	piv.rotation.y = cap
 	# un peu assombri : sous la lumière forte du jeu, les textures claires sortaient délavées
-	_teinte(src, Color(0.10, 0.10, 0.16), 0.38, _cache_teinte("bat"))
+	_teinte(src, Color(0.10, 0.10, 0.16), sombre, _cache_teinte("bat" if sombre > 0.3 else "bat_clair"))
 	_vif(src, 0.3)
 	piv.set_meta("meshy", [nom, largeur, p, cap, enfonce])
 	parent.add_child(piv)
 	return bo.size * e
 
-# Si un vrai modèle existe pour ce niveau (fichier <nom>_2.glb ou <nom>_3.glb), il remplace
+# Si un vrai modèle existe pour ce niveau (fichier <nom>_n2.glb ou <nom>_n3.glb), il remplace
 # celui du bâtiment. Renvoie vrai dans ce cas : l'habillage simple (mâts, anneau) devient inutile.
 func _modele_de_niveau(f: Dictionary, nv: int) -> bool:
 	var corps: Node3D = f.corps
@@ -386,14 +388,16 @@ func _modele_de_niveau(f: Dictionary, nv: int) -> bool:
 		if not c.has_meta("meshy"): continue
 		var a: Array = c.get_meta("meshy")
 		var base: String = a[0]
-		if base.ends_with("_2") or base.ends_with("_3"): base = base.substr(0, base.length() - 2)
-		var voulu: String = base if nv <= 1 else "%s_%d" % [base, nv]
+		if base.ends_with("_n2") or base.ends_with("_n3"): base = base.substr(0, base.length() - 3)
+		var voulu: String = base if nv <= 1 else "%s_n%d" % [base, nv]
 		if not ResourceLoader.exists(MESHY + voulu + ".glb"): return a[0] != base
 		if voulu == a[0]: return nv > 1
 		var rang := c.get_index()
 		corps.remove_child(c)
 		c.queue_free()
-		var taille := _meshy(corps, voulu, a[1], a[2], a[3], a[4])
+		# les modèles de niveau ont souvent une dalle large : on les agrandit, et le niveau se voit aussi à la taille
+		if not f.has("larg0"): f["larg0"] = a[1]
+		var taille := _meshy(corps, voulu, f.larg0 * (1.0 if nv <= 1 else (1.12 if nv == 2 else 1.22)), a[2], a[3], a[4], 0.38 if nv <= 1 else 0.22)
 		corps.move_child(corps.get_child(corps.get_child_count() - 1), rang)
 		f.haut = maxf(f.haut, taille.y + 0.6)
 		return nv > 1
@@ -949,18 +953,20 @@ func _affiche(dt: float) -> void:
 					f["ta_v"] = float(f.ta)
 				f.ta_v = lerp_angle(f.ta_v, f.ta, minf(1.0, dt * 8.0))
 				tr.global_basis = Basis(Vector3.UP, PI / 2 - f.ta_v) * (f.tour0 as Basis)
-			# bâtiment très abîmé : fumée noire et lueur de feu, qui cessent une fois réparé
+			# bâtiment très abîmé : flammes, qui cessent une fois réparé. Peu de particules et 4 foyers
+			# au plus : les grandes particules transparentes coûtent cher à la carte graphique d'un téléphone.
 			var brule = f.get("brule")
-			if f.hp < 0.5 and f.prog >= 1.0 and brule == null:
+			if f.hp < 0.5 and f.prog >= 1.0 and brule == null and qualite > 0 and n_feux < 4:
 				var hb := Node3D.new()
 				n.add_child(hb)
 				var Lb: float = f.z * E
-				fumee(hb, Vector3(Lb * 0.18, f.haut * 0.7, -Lb * 0.12), Color(0.05, 0.045, 0.05), 3.0, 0.75, 22)
-				fumee(hb, Vector3(-Lb * 0.2, f.haut * 0.45, Lb * 0.15), Color(1.0, 0.45, 0.08), 1.5, 0.9, 20)
+				fumee(hb, Vector3(-Lb * 0.15, f.haut * 0.5, Lb * 0.1), Color(1.0, 0.45, 0.08), 1.2, 0.9, 9)
 				f["brule"] = hb
-			elif brule != null and f.hp > 0.62:
+				n_feux += 1
+			elif brule != null and (f.hp > 0.62 or qualite == 0):
 				(brule as Node3D).queue_free()
 				f["brule"] = null
+				n_feux -= 1
 			var eteint: bool = f.sab == 1 or f.get("emp", false)
 			var cligne: bool = eteint and fmod(temps * 3.0 + id, 1.0) < 0.6
 			for ne in f.neons: (ne as Node3D).visible = not eteint or not cligne
@@ -1351,6 +1357,7 @@ func _evenement(q: Dictionary) -> void:
 	elif k == "gone":
 		var f = vus.get(q.id)
 		if f == null: return
+		if f.get("brule") != null: n_feux -= 1
 		vus.erase(q.id)
 		sel.erase(q.id)
 		if selb == q.id: selb = 0
