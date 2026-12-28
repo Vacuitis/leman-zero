@@ -374,8 +374,30 @@ func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap 
 	# un peu assombri : sous la lumière forte du jeu, les textures claires sortaient délavées
 	_teinte(src, Color(0.10, 0.10, 0.16), 0.38, _cache_teinte("bat"))
 	_vif(src, 0.3)
+	piv.set_meta("meshy", [nom, largeur, p, cap, enfonce])
 	parent.add_child(piv)
 	return bo.size * e
+
+# Si un vrai modèle existe pour ce niveau (fichier <nom>_2.glb ou <nom>_3.glb), il remplace
+# celui du bâtiment. Renvoie vrai dans ce cas : l'habillage simple (mâts, anneau) devient inutile.
+func _modele_de_niveau(f: Dictionary, nv: int) -> bool:
+	var corps: Node3D = f.corps
+	for c in corps.get_children():
+		if not c.has_meta("meshy"): continue
+		var a: Array = c.get_meta("meshy")
+		var base: String = a[0]
+		if base.ends_with("_2") or base.ends_with("_3"): base = base.substr(0, base.length() - 2)
+		var voulu: String = base if nv <= 1 else "%s_%d" % [base, nv]
+		if not ResourceLoader.exists(MESHY + voulu + ".glb"): return a[0] != base
+		if voulu == a[0]: return nv > 1
+		var rang := c.get_index()
+		corps.remove_child(c)
+		c.queue_free()
+		var taille := _meshy(corps, voulu, a[1], a[2], a[3], a[4])
+		corps.move_child(corps.get_child(corps.get_child_count() - 1), rang)
+		f.haut = maxf(f.haut, taille.y + 0.6)
+		return nv > 1
+	return false
 
 func _faction_de(col: Color) -> String:
 	for k in COUL:
@@ -720,13 +742,18 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 		return
 	var col: Color = COUL[S.fac[f.s]]
 	var L: float = f.z * E
-	f["ky"] = 1.0 + 0.1 * (nv - 1)
-	(f.corps as Node3D).scale.x = 1.0 + 0.04 * (nv - 1)
-	(f.corps as Node3D).scale.z = 1.0 + 0.04 * (nv - 1)
+	var vrai := _modele_de_niveau(f, nv)
+	f["ky"] = 1.0 if vrai else 1.0 + 0.1 * (nv - 1)
+	(f.corps as Node3D).scale.x = 1.0 if vrai else 1.0 + 0.04 * (nv - 1)
+	(f.corps as Node3D).scale.z = (f.corps as Node3D).scale.x
 	var vieux = f.get("grade_n")
 	if vieux != null:
 		for ne in (vieux as Node3D).get_children(): f.neons.erase(ne)
 		(vieux as Node3D).queue_free()
+		f["grade_n"] = null
+	if vrai:
+		if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.4, 0), L * 0.75)
+		return
 	var g := Node3D.new()
 	n.add_child(g)
 	f["grade_n"] = g
