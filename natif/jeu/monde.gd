@@ -300,6 +300,11 @@ func _vif(n: Node, force := 0.3) -> void:
 					d.emission = Color.BLACK
 					d.emission_texture = d.albedo_texture
 					d.emission_energy_multiplier = force
+					# carte de lumière fabriquée par outils/emi.py : néons, yeux et flammes brillent, le reste à peine
+					var ch_emi: String = d.albedo_texture.resource_path.get_basename() + "_emi.webp"
+					if ResourceLoader.exists(ch_emi):
+						d.emission_texture = load(ch_emi)
+						d.emission_energy_multiplier = 2.4
 					_vifs[m0] = d
 				mi.set_surface_override_material(i, _vifs[m0])
 	for c in n.get_children(): _vif(c, force)
