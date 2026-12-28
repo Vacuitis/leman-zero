@@ -1078,7 +1078,7 @@ func _affiche(dt: float) -> void:
 		if nb < 300 and (choisi or f.hp < 0.995 or (f.isb and f.prog < 1.0)):
 			var larg: float = clampf(f.z * E * 0.9, 1.0, 5.0)
 			var pb := monde.w(p.x, p.y, f.haut + f.vol + 0.5)
-			mm_barre.set_instance_transform(nb, Transform3D(Basis().scaled(Vector3(larg, 0.16, 1)), pb))
+			mm_barre.set_instance_transform(nb, Transform3D(Basis().scaled(Vector3(larg, 0.26, 1)), pb))
 			mm_barre.set_instance_custom_data(nb, Color(f.hp, f.prog if f.isb else 1.0, 0, 0))
 			nb += 1
 	mm_anneau.visible_instance_count = na
@@ -1599,7 +1599,7 @@ func _marqueurs() -> void:
 	var b := QuadMesh.new()
 	b.size = Vector2(1, 1)
 	var sh2 := Shader.new()
-	sh2.code = "shader_type spatial;\nrender_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;\nvarying float vie;\nvarying float prog;\nvoid vertex() {\n\tvie = INSTANCE_CUSTOM.r;\n\tprog = INSTANCE_CUSTOM.g;\n\tvec3 ech = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), 1.0);\n\tMODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);\n\tMODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(ech.x, 0.0, 0.0, 0.0), vec4(0.0, ech.y, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));\n}\nvoid fragment() {\n\tvec3 c = mix(vec3(1.0, 0.15, 0.1), vec3(0.2, 1.0, 0.35), smoothstep(0.25, 0.7, vie));\n\tif (prog < 0.999) c = vec3(1.0, 0.8, 0.2);\n\tfloat plein = step(UV.x, prog < 0.999 ? prog : vie);\n\tALBEDO = mix(vec3(0.03), c, plein);\n\tALPHA = 0.9;\n}\n"
+	sh2.code = "shader_type spatial;\nrender_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;\nvarying float vie;\nvarying float prog;\nvoid vertex() {\n\tvie = INSTANCE_CUSTOM.r;\n\tprog = INSTANCE_CUSTOM.g;\n\tvec3 ech = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), 1.0);\n\tMODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);\n\tMODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(ech.x, 0.0, 0.0, 0.0), vec4(0.0, ech.y, 0.0, 0.0), vec4(0.0, 0.0, 1.0, 0.0), vec4(0.0, 0.0, 0.0, 1.0));\n}\nvoid fragment() {\n\tvec3 c = mix(vec3(1.0, 0.08, 0.04), mix(vec3(1.0, 0.72, 0.05), vec3(0.08, 0.95, 0.2), smoothstep(0.5, 0.75, vie)), smoothstep(0.2, 0.45, vie));\n\tif (prog < 0.999) c = vec3(1.0, 0.8, 0.2);\n\tfloat plein = step(UV.x, prog < 0.999 ? prog : vie);\n\tfloat bord = step(UV.y, 0.2) + step(0.8, UV.y) + step(UV.x, 0.025) + step(0.975, UV.x);\n\tfloat cran = step(abs(fract(UV.x * 4.0 + 0.5) - 0.5), 0.02) * step(0.02, UV.x) * step(UV.x, 0.98);\n\tvec3 fond = mix(vec3(0.16, 0.02, 0.02), c * 0.75, plein);\n\tfond *= 1.0 - 0.35 * step(0.5, UV.y);\n\tALBEDO = mix(fond, vec3(0.0), clamp(bord + cran, 0.0, 1.0));\n\tALPHA = 0.96;\n}\n"
 	var m2 := ShaderMaterial.new()
 	m2.shader = sh2
 	m2.render_priority = 5
