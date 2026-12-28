@@ -64,6 +64,9 @@ var zone_b := Vector2.ZERO
 var zone_on := false
 var qualite := 2
 var auto_q := true
+var essai_baisse := 0          # instant de la dernière baisse automatique, à juger 5 s plus tard
+var ips_avant_baisse := 0.0
+var gel_baisse := 0            # pas de nouvelle baisse avant cet instant
 var t_mes := 0.0
 var n_mes := 0
 var ips := 60.0
@@ -1567,11 +1570,22 @@ func _mesure(dt: float) -> void:
 		# Qualité automatique : on baisse après 3 secondes de suite sous 38 images/s (un à-coup isolé ne compte pas),
 		# on retente le cran du dessus après 20 secondes très fluides, et on y renonce s'il a déjà échoué.
 		if auto_q and not pause and Engine.get_frames_drawn() > 300:
-			if ips < 38.0:
+			# Une baisse qui ne rapporte rien est annulée : mesuré chez Nico le 28.12, la qualité basse
+			# donnait 33 images/s là où la haute en donnait 45, la cause du ralentissement était ailleurs.
+			var maint := Time.get_ticks_msec()
+			if essai_baisse > 0 and maint - essai_baisse > 5000:
+				essai_baisse = 0
+				if ips < ips_avant_baisse * 1.12 and qualite < 2:
+					regle_qualite(qualite + 1)
+					gel_baisse = maint + 90000
+					n_lent = 0
+			if ips < 34.0:
 				n_lent += 1
 				n_vite = 0
-				if n_lent >= 3 and qualite > 0:
-					if Time.get_ticks_msec() - t_montee < 30000: plafond_q = qualite - 1
+				if n_lent >= 3 and qualite > 0 and maint > gel_baisse and essai_baisse == 0:
+					if maint - t_montee < 30000: plafond_q = qualite - 1
+					ips_avant_baisse = ips
+					essai_baisse = maint
 					regle_qualite(qualite - 1)
 					n_lent = 0
 			else:
