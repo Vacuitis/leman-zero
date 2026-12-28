@@ -819,7 +819,53 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 		g.add_child(an)
 		f.neons.append(an)
 		create_tween().bind_node(an).set_loops().tween_property(an, "rotation:y", TAU, 7.0).from(0.0)
+	# pièces propres à chaque type de bâtiment, pour que le niveau se lise sans regarder les chiffres
+	var H: float = f.haut
+	var tt: String = f.get("t", "")
+	if tt == "usine":
+		# cheminées à l'arrière : deux au niveau 2, trois plus hautes au niveau 3, gueule incandescente
+		for i in (2 if nv == 2 else 3):
+			var x: float = L * (0.3 - 0.3 * i) if nv == 3 else L * (0.22 - 0.44 * i)
+			var hc: float = H * (1.1 if nv == 2 else 1.35 - 0.15 * absf(i - 1.0))
+			_cyl(g, L * 0.04, hc, Vector3(x, hc / 2.0, -L * 0.36), mat_metal(Color(0.2, 0.21, 0.25)), 0.72)
+			f.neons.append(_cyl(g, L * 0.041, ep * 1.1, Vector3(x, hc * 0.72, -L * 0.36), neon))
+			f.neons.append(_cyl(g, L * 0.03, ep * 0.6, Vector3(x, hc + ep * 0.1, -L * 0.36), mat_neon(Color(1.0, 0.45, 0.1), 6.0)))
+	elif tt == "raffinerie":
+		# cuves de lumen sur les côtés : deux au niveau 2, quatre au niveau 3, bandeau lumineux et dôme doré
+		var lumen := mat_neon(Color(0.2, 0.95, 1.0), 5.0)
+		for i in (2 if nv == 2 else 4):
+			var c := Vector3(L * 0.5 * (1 if i % 2 == 0 else -1), 0, L * (0.0 if nv == 2 else (0.24 if i < 2 else -0.24)))
+			var hc: float = H * (0.6 if nv == 2 else 0.78)
+			var r: float = L * (0.13 if nv == 2 else 0.115)
+			_cyl(g, r, hc, c + Vector3(0, hc / 2.0, 0), metal)
+			f.neons.append(_cyl(g, r * 1.04, hc * 0.22, c + Vector3(0, hc * 0.55, 0), lumen))
+			f.neons.append(_cyl(g, r * 0.8, ep * 1.2, c + Vector3(0, hc + ep * 0.5, 0), mat_or if nv == 3 else metal))
+	elif tt == "tourelle":
+		# plaques de blindage inclinées autour du socle ; au niveau 3, pointes dorées
+		for i in 4:
+			var ang := PI / 4.0 + i * PI / 2.0
+			var pl := boite(g, Vector3(L * 0.5, H * (0.3 if nv == 2 else 0.42), ep * 1.4), Vector3(sin(ang), 0, cos(ang)) * L * 0.5 + Vector3(0, H * 0.17, 0), metal, false)
+			pl.rotation = Vector3(-0.35, ang, 0)
+			if nv >= 3:
+				var liser := boite(g, Vector3(L * 0.5, ep * 0.7, ep * 1.7), Vector3(sin(ang), 0, cos(ang)) * L * 0.46 + Vector3(0, H * 0.38, 0), mat_or, false)
+				liser.rotation = Vector3(-0.35, ang, 0)
+				f.neons.append(liser)
 	if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.4, 0), L * 0.75)
+
+func _cyl(parent: Node3D, r: float, h: float, p: Vector3, mat: Material, fuseau := 1.0) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.top_radius = r * fuseau
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 10
+	cm.rings = 1
+	var m := MeshInstance3D.new()
+	m.mesh = cm
+	m.material_override = mat
+	m.position = p
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
 
 func _onde_or(p: Vector3, rayon: float) -> void:
 	var tm := TorusMesh.new()
