@@ -42,7 +42,7 @@ func _lumiere(n: Node) -> void:
 				mi.set_surface_override_material(i, d)
 	for c in n.get_children(): _lumiere(c)
 
-func _modele(nom: String, taille: float, en_hauteur: bool, pos: Vector3, cap := 0.0) -> Node3D:
+func _modele(nom: String, taille: float, en_hauteur: bool, pos: Vector3, cap := 0.0, haut_max := 0.0) -> Node3D:
 	var ch := "res://tiers/meshy/" + nom + ".glb"
 	var r := Node3D.new()
 	if not ResourceLoader.exists(ch): return r
@@ -51,6 +51,7 @@ func _modele(nom: String, taille: float, en_hauteur: bool, pos: Vector3, cap := 
 	_boite3(m, Transform3D(), acc)
 	var a: AABB = acc[0]
 	var e := taille / (a.size.y if en_hauteur else maxf(a.size.x, a.size.z))
+	if haut_max > 0.0: e = minf(e, haut_max / a.size.y)      # cathédrale et pagode : sinon elles sortent de l'écran
 	m.scale = Vector3.ONE * e
 	m.position = Vector3(-a.get_center().x * e, -a.position.y * e, -a.get_center().z * e)
 	_lumiere(m)
@@ -123,7 +124,7 @@ func _vitrine_maj() -> void:
 	for c in plateau.get_children(): c.queue_free()
 	var f: String = FACS[fac]
 	var col: Color = Partie.COUL[f]
-	plateau.add_child(_modele("noyau_" + f + "_n3", 7.5, false, Vector3(0, 0, -1.2)))
+	plateau.add_child(_modele("noyau_" + f + "_n3", 7.5, false, Vector3(0, 0, -1.2), 0.0, 7.6))
 	plateau.add_child(_modele("caserne_" + f + "_n2", 4.2, false, Vector3(-5.6, 0, 1.8), 0.5))
 	plateau.add_child(_modele("explo_" + f, 2.5, true, Vector3(0.6, 0, 5.4), 0.15))
 	var tr: Array = Sim.FACTIONS[f].troops
@@ -293,6 +294,7 @@ func _ready() -> void:
 	cr.add_theme_color_override("font_color", Color(0.5, 0.55, 0.65))
 	c.add_child(cr)
 	Sim.prepare()
+	if OS.get_environment("LZ_MENU") != "": fac = clampi(int(OS.get_environment("LZ_MENU")) - 1, 0, 3)      # essai : LZ_MENU=1 à 4 choisit la faction montrée
 	_maj()
 	if OS.get_environment("LZ_MENU") != "":
 		for i in 90: await get_tree().process_frame
@@ -308,6 +310,24 @@ func _maj() -> void:
 	bonus.text = "%s. Commando : %s." % [Sim.FACTIONS[FACS[fac]].bonus, {"crazy": "leurre bruyant", "priest": "invisibilité", "tough": "blindage", "yakuza": "sprint"}[FACS[fac]]]
 
 func _lance(camps: Array, lvl: String, graine: int) -> void:
+	# la carte et les modèles mettent quelques secondes à se charger : on le dit, au lieu d'un écran figé
+	if OS.get_environment("LZ_SHOT") == "":
+		var att := Label.new()
+		att.text = "Chargement de la carte…"
+		att.add_theme_font_size_override("font_size", 40)
+		att.add_theme_color_override("font_color", Color(0.2, 0.95, 1.0))
+		att.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
+		att.add_theme_constant_override("outline_size", 10)
+		att.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		att.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var voile := ColorRect.new()
+		voile.color = Color(0.01, 0.015, 0.04, 0.8)
+		voile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(voile)
+		att.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(att)
+		await get_tree().process_frame
+		await get_tree().process_frame
 	var p := Partie.new()
 	# au-delà de 176 cases de côté, le calcul des règles devient trop lent à 3 ou 4 camps
 	p.opts = {"fac": camps, "lvl": lvl, "seed": graine, "ech": minf(ECH[carte], 176.0 / Sim.SIZE[camps.size()])}
