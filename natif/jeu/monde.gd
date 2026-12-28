@@ -286,6 +286,7 @@ func meshy(nom: String, taille: float, en_hauteur := false, socle := 0.0, ombre 
 	m.scale = Vector3.ONE * e
 	m.position = Vector3(-a.get_center().x * e, -a.position.y * e - a.size.y * e * socle, -a.get_center().z * e)
 	_ombres(m, ombre)
+	_detail(m, 0.45)
 	_vif(m)
 	var r := Node3D.new()
 	r.add_child(m)

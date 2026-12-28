@@ -803,6 +803,7 @@ func _cree(e: Dictionary) -> Dictionary:
 	f["prog"] = 1.0
 	f["sab"] = 0
 	f["inv"] = false
+	_detail(f.n, 0.6)      # modèles de 6 000 à 20 000 triangles : version allégée plus tôt quand ils sont petits à l'écran
 	add_child(f.n)
 	(f.n as Node3D).position = monde.w(e.x, e.y)
 	(f.n as Node3D).visible = false
@@ -1089,6 +1090,12 @@ func _apres_pas() -> void:
 func _affiche(dt: float) -> void:
 	if fini: cam.lacet += dt * 0.12      # fin de partie : la caméra tourne lentement autour du champ de bataille
 	portee_vue = cam.dist * 1.9 + 14.0
+	# Ombres du soleil : portée réglée sur ce que la caméra montre (plus nettes de près, moins d'objets
+	# redessinés), et un seul palier en vue large. Mesuré : les ombres faisaient la moitié des triangles.
+	var po: float = clampf(cam.dist * 2.0 + 12.0, 40.0, 120.0 if qualite == 2 else 80.0)
+	if absf(po - monde.soleil.directional_shadow_max_distance) > 3.0: monde.soleil.directional_shadow_max_distance = po
+	var paliers := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if qualite == 2 and cam.dist < 34.0 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	if monde.soleil.directional_shadow_mode != paliers: monde.soleil.directional_shadow_mode = paliers
 	var k := clampf(t_sync / Sim.DT, 0.0, 1.0)
 	var na := 0
 	var nb := 0
@@ -2220,6 +2227,9 @@ func _capture() -> void:
 		for e in S.ents:
 			if e.isb: e.hp = e.mhp * 0.4
 	if ex == "sansombre": monde.soleil.shadow_enabled = false
+	if ex == "haute":      # essai : qualité haute figée (en local la qualité automatique tombe toujours en basse)
+		auto_q = false
+		regle_qualite(2)
 	if ex == "ortho": monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	if ex == "sanslueur": monde.env.glow_enabled = false
 	if ex == "sanspluie": pluie.visible = false
