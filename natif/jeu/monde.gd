@@ -437,6 +437,7 @@ func _quartiers() -> void:
 	for comp in quartiers:
 		var v := Ville.new(alea)
 		var n_ruine := 0
+		var n_objets := 0
 		var pris := {}
 		var cx := 0.0
 		var cy := 0.0
@@ -454,13 +455,14 @@ func _quartiers() -> void:
 				for j in [i, i + 1, i + N, i + N + 1]: pris[j] = true
 				var p := w(x + 1.0, y + 1.0)
 				p.y = 0.3
-				if n_ruine < 5 and alea.randf() < 0.55:
+				if n_ruine < 9 and alea.randf() < 0.8:
 					# immeuble en ruine fabriqué (détaillé) : quelques-uns par quartier, le reste est généré
 					n_ruine += 1
 					var q := alea.randi() % 3
 					var ru := meshy(["ruine1", "ruine2", "ruine3"][q], [11.0, 5.2, 9.0][q] * alea.randf_range(0.9, 1.15), q != 1, 0.03 if q == 1 else 0.0)
 					ru.position = p - Vector3(0, 0.3, 0)
 					ru.rotation.y = (alea.randi() % 4) * PI / 2 + alea.randf_range(-0.15, 0.15)
+					ru.scale = Vector3(1.0, alea.randf_range(0.8, 1.3), 1.0)      # hauteurs variées, pour ne pas reconnaître trois fois le même immeuble
 					ru.visible = false
 					add_child(ru)
 					decor.append({"n": ru, "i": i})
@@ -469,10 +471,20 @@ func _quartiers() -> void:
 				if alea.randf() < 0.3: v.enseigne_verticale(p + Vector3(1.9, 1.5, 1.9), alea.randf_range(2.5, 4.5), alea.randi() % 3)
 			else:
 				pris[i] = true
-				if alea.randf() < 0.4:
+				if alea.randf() < 0.45:
 					var p := w(x + 0.5, y + 0.5)
 					p.y = 0.3
-					v.debris(p, alea.randf() * TAU)
+					if n_objets < 7:
+						# petite case de ville : une épave ou une citerne détaillée plutôt qu'un bloc gris
+						n_objets += 1
+						var k := alea.randi() % 3
+						var ob := meshy(["epave_voiture", "citerne", "epave_camion"][k], [3.3, 3.0, 4.6][k] * alea.randf_range(0.9, 1.1))
+						ob.position = p - Vector3(0, 0.3, 0)
+						ob.rotation.y = alea.randf() * TAU
+						ob.visible = false
+						add_child(ob)
+						decor.append({"n": ob, "i": i})
+					else: v.debris(p, alea.randf() * TAU)
 		var mi := v.termine()
 		add_child(mi)
 		mi.visible = false

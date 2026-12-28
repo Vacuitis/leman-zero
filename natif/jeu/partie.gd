@@ -1977,6 +1977,11 @@ func _maj_hud() -> void:
 
 # ---------- captures (pour les essais sans téléphone) ----------
 func _capture() -> void:
+	if OS.get_environment("LZ_COMBAT") != "":      # essai : centre la caméra sur le dernier combat
+		var dern = null
+		for e in S.ents:
+			if dern == null or e.lh > dern.lh: dern = e
+		if dern != null: cam.cible = monde.w(dern.x, dern.y)
 	var v := OS.get_environment("LZ_CAM").split_floats(",")
 	if v.size() >= 6:
 		cam.cible += Vector3(v[0], v[1], v[2])
