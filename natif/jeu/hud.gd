@@ -314,6 +314,7 @@ func maj() -> void:
 	var enn := ""
 	for s in S.n:
 		if s != moi and S.dead[s] == 0: enn += (" " if enn != "" else "") + str(S.res[s])
+	if enn == "": enn = "vaincu"
 	infos.text = "LUMEN %d      UNITÉS %d/%d      RÉSERVE %d (ennemi %s)      %02d:%02d      %d images/s" % [int(S.money[moi]), S.pop(moi), Sim.CAP, S.res[moi], enn, int(S.t) / 60, int(S.t) % 60, roundi(partie.ips)]
 	if S.sd > 0: infos.text += "      MORT SUBITE %d s" % maxi(0, int(S.sd - S.t))
 	_maj_cartes(S, moi)
