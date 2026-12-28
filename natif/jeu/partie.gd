@@ -364,12 +364,13 @@ func _coupe_tourelle(corps: Node3D, piv: Node3D) -> Node3D:
 	m2.transform = rel
 	return tete
 
-func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap := 0.0, enfonce := 0.0, sombre := 0.38) -> Vector3:
+func _meshy(parent: Node3D, nom: String, largeur: float, p := Vector3.ZERO, cap := 0.0, enfonce := 0.0, sombre := 0.38, haut_max := 0.0) -> Vector3:
 	var src: Node3D = (load(MESHY + nom + ".glb") as PackedScene).instantiate()
 	var acc0: Array = []
 	_boite_aabb(src, Transform3D(), acc0)
 	var bo: AABB = acc0[0]
 	var e := largeur / maxf(bo.size.x, bo.size.z)
+	if haut_max > 0.0: e = minf(e, haut_max / bo.size.y)      # une tour très haute cacherait les unités derrière elle
 	var piv := Node3D.new()
 	src.scale = Vector3.ONE * e
 	src.position = Vector3(-bo.get_center().x * e, -bo.position.y * e - bo.size.y * e * enfonce, -bo.get_center().z * e)
@@ -400,7 +401,7 @@ func _modele_de_niveau(f: Dictionary, nv: int) -> bool:
 		c.queue_free()
 		# les modèles de niveau ont souvent une dalle large : on les agrandit, et le niveau se voit aussi à la taille
 		if not f.has("larg0"): f["larg0"] = a[1]
-		var taille := _meshy(corps, voulu, f.larg0 * (1.0 if nv <= 1 else (1.12 if nv == 2 else 1.22)), a[2], a[3], a[4], 0.38 if nv <= 1 else 0.22)
+		var taille := _meshy(corps, voulu, f.larg0 * (1.0 if nv <= 1 else (1.12 if nv == 2 else 1.22)), a[2], a[3], a[4], 0.38 if nv <= 1 else 0.22, f.larg0 * 1.45)
 		corps.move_child(corps.get_child(corps.get_child_count() - 1), rang)
 		f.haut = maxf(f.haut, taille.y + 0.6)
 		return nv > 1
