@@ -852,6 +852,49 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 				f.neons.append(liser)
 	if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.4, 0), L * 0.75)
 
+# Chantier : tant que le bâtiment se construit, une cage holographique à sa taille finale et un plan
+# lumineux qui monte avec l'avancement. Deux objets sans ombre par chantier, retirés à la fin.
+var sh_chantier: Shader
+
+func _chantier(f: Dictionary, pr: float, col: Color) -> void:
+	var ch = f.get("chantier")
+	if pr >= 1.0:
+		if ch != null:
+			(ch as Node3D).queue_free()
+			f["chantier"] = null
+			if f.get("vu", false): _onde_or((f.n as Node3D).position + Vector3(0, 0.3, 0), f.z * E * 0.7)
+		return
+	var L: float = f.z * E * 0.96
+	var H: float = f.haut * f.get("ky", 1.0)
+	if ch == null:
+		if sh_chantier == null:
+			sh_chantier = Shader.new()
+			sh_chantier.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;\nuniform vec3 teinte : source_color = vec3(0.2, 0.9, 1.0);\nuniform vec3 taille = vec3(1.0);\nvarying vec3 pl;\nvoid vertex() { pl = VERTEX; }\nvoid fragment() {\n\tvec3 q = (pl / taille + 0.5);\n\tvec3 g = abs(fract(pl * 1.1 + vec3(0.0, TIME * 0.25, 0.0)) - 0.5);\n\tfloat ligne = max(max(step(0.46, g.x), step(0.46, g.y)), step(0.46, g.z));\n\tvec3 b = min(q, 1.0 - q) * taille;\n\tfloat arete = step(min(min(b.x + b.y, b.y + b.z), b.x + b.z), 0.12);\n\tALBEDO = teinte * (0.015 + 0.10 * ligne + 0.7 * arete);\n}\n"
+		var g := Node3D.new()
+		(f.n as Node3D).add_child(g)
+		var cage := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(L, H, L)
+		cage.mesh = bm
+		var m := ShaderMaterial.new()
+		m.shader = sh_chantier
+		m.set_shader_parameter("teinte", Vector3(col.r, col.g, col.b))
+		m.set_shader_parameter("taille", bm.size)
+		cage.material_override = m
+		cage.position.y = H / 2.0 + 0.05
+		cage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.add_child(cage)
+		var plan := Node3D.new()
+		g.add_child(plan)
+		for i in 4:      # cadre lumineux qui monte : quatre barres, pas un plan plein qui cacherait le bâtiment
+			var lg := Vector3(L * 1.04, 0.09, 0.09) if i < 2 else Vector3(0.09, 0.09, L * 1.04)
+			var ou := Vector3(0, 0, L * 0.52 * (1 if i == 0 else -1)) if i < 2 else Vector3(L * 0.52 * (1 if i == 2 else -1), 0, 0)
+			boite(plan, lg, ou, mat_neon(col, 5.0), false)
+		plan.name = "plan"
+		f["chantier"] = g
+		ch = g
+	((ch as Node3D).get_node("plan") as Node3D).position.y = 0.1 + H * pr
+
 func _cyl(parent: Node3D, r: float, h: float, p: Vector3, mat: Material, fuseau := 1.0) -> MeshInstance3D:
 	var cm := CylinderMesh.new()
 	cm.top_radius = r * fuseau
@@ -1024,6 +1067,7 @@ func _affiche(dt: float) -> void:
 			var c: Node3D = f.corps
 			var pr: float = f.prog
 			c.scale.y = (0.12 + 0.88 * pr) * f.get("ky", 1.0)
+			_chantier(f, pr, col)
 			if f.tour:
 				var tr: Node3D = f.tour
 				if not f.has("tour0"):
