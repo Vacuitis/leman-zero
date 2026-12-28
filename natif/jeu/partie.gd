@@ -839,7 +839,7 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 			var r: float = L * (0.13 if nv == 2 else 0.115)
 			_cyl(g, r, hc, c + Vector3(0, hc / 2.0, 0), metal)
 			f.neons.append(_cyl(g, r * 1.04, hc * 0.22, c + Vector3(0, hc * 0.55, 0), lumen))
-			f.neons.append(_cyl(g, r * 0.8, ep * 1.2, c + Vector3(0, hc + ep * 0.5, 0), mat_or if nv == 3 else metal))
+			f.neons.append(_cyl(g, r * 0.8, ep * 1.2, c + Vector3(0, hc + ep * 0.5, 0), mat_or if nv == 3 else lumen))
 	elif tt == "tourelle":
 		# plaques de blindage inclinées autour du socle ; au niveau 3, pointes dorées
 		for i in 4:
@@ -878,7 +878,8 @@ func _chantier(f: Dictionary, pr: float, col: Color) -> void:
 		cage.mesh = bm
 		var m := ShaderMaterial.new()
 		m.shader = sh_chantier
-		m.set_shader_parameter("teinte", Vector3(col.r, col.g, col.b))
+		var lum: float = maxf(0.45, col.r * 0.3 + col.g * 0.6 + col.b * 0.1)      # teintes claires (Priests) : même éclat que les autres
+		m.set_shader_parameter("teinte", Vector3(col.r, col.g, col.b) * (0.45 / lum))
 		m.set_shader_parameter("taille", bm.size)
 		cage.material_override = m
 		cage.position.y = H / 2.0 + 0.05
