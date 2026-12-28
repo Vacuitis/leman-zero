@@ -471,7 +471,53 @@ func _batiment(t: String, col: Color) -> Dictionary:
 		f.neons.append(cyl(corps, 0.66, 0.08, Vector3(0, 1.05, 0), neon, -1.0, false))
 		f.tour = _coupe_tourelle(corps, socle)
 		f.haut = 2.6
+	_fond(corps, f)
 	return f
+
+# Fond les petites pièces fixes d'un bâtiment (dalle, liserés, mâts, cuves...) en deux objets : les néons,
+# qui clignotent quand le bâtiment est saboté, et le reste. Mesuré chez Nico le 28.12 : 1 796 objets
+# en vue large sur sa base, dont 20 à 40 par bâtiment ; chaque objet coûte à la carte graphique.
+# Les modèles fabriqués, la tête de tourelle et les pièces animées (repère « anime ») restent à part.
+func _fond(racine: Node3D, f: Dictionary) -> void:
+	var lots := [{}, {}]      # [fixe, néons] : matériau -> SurfaceTool
+	var a_retirer: Array = []
+	var pile: Array = [[racine, Transform3D()]]
+	while not pile.is_empty():
+		var q: Array = pile.pop_back()
+		for c in (q[0] as Node).get_children():
+			if not (c is Node3D) or c.has_meta("meshy") or c.has_meta("anime") or c == f.get("tour") or c.has_meta("fondu"): continue
+			var t: Transform3D = (q[1] as Transform3D) * (c as Node3D).transform
+			if c is MeshInstance3D:
+				var mi := c as MeshInstance3D
+				if mi.mesh == null or mi.get_child_count() > 0 or mi.skeleton != NodePath("") and mi.skin != null: continue
+				var lot: Dictionary = lots[1 if f.neons.has(mi) else 0]
+				for i in mi.mesh.get_surface_count():
+					var mat: Material = mi.get_active_material(i)
+					if not lot.has(mat):
+						var st := SurfaceTool.new()
+						st.begin(Mesh.PRIMITIVE_TRIANGLES)
+						lot[mat] = st
+					(lot[mat] as SurfaceTool).append_from(mi.mesh, i, t)
+				a_retirer.append(mi)
+			elif c.get_class() == "Node3D": pile.append([c, t])
+	if a_retirer.size() < 3: return
+	for k in 2:
+		var lot: Dictionary = lots[k]
+		if lot.is_empty(): continue
+		var am := ArrayMesh.new()
+		for mat in lot:
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (lot[mat] as SurfaceTool).commit_to_arrays())
+			am.surface_set_material(am.get_surface_count() - 1, mat)
+		var m := MeshInstance3D.new()
+		m.mesh = am
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.set_meta("fondu", true)
+		racine.add_child(m)
+		if k == 1: f.neons.append(m)
+	for mi in a_retirer:
+		f.neons.erase(mi)
+		(mi as Node).get_parent().remove_child(mi)
+		(mi as Node).queue_free()
 
 var _tex_rond: GradientTexture2D
 func _rond() -> GradientTexture2D:
@@ -816,6 +862,7 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 		an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		an.position = Vector3(0, f.haut * f.ky + 0.2, 0)
 		an.rotation.x = 0.18
+		an.set_meta("anime", true)
 		g.add_child(an)
 		f.neons.append(an)
 		create_tween().bind_node(an).set_loops().tween_property(an, "rotation:y", TAU, 7.0).from(0.0)
@@ -850,6 +897,7 @@ func _grade(f: Dictionary, nv: int, anime: bool) -> void:
 				var liser := boite(g, Vector3(L * 0.5, ep * 0.7, ep * 1.7), Vector3(sin(ang), 0, cos(ang)) * L * 0.46 + Vector3(0, H * 0.38, 0), mat_or, false)
 				liser.rotation = Vector3(-0.35, ang, 0)
 				f.neons.append(liser)
+	_fond(g, f)
 	if anime and f.get("vu", false): _onde_or(n.position + Vector3(0, 0.4, 0), L * 0.75)
 
 # Chantier : tant que le bâtiment se construit, une cage holographique à sa taille finale et un plan
@@ -2222,6 +2270,7 @@ func _capture() -> void:
 			await tactique._auto()
 			await get_tree().create_timer(3.5).timeout
 		elif a[0] == "a": action(a[1], a[2] if a.size() > 2 else null)
+		elif a[0] == "h": hud._carte_touchee(q.substr(2))      # essai : appui sur une carte, comme au doigt
 		elif a[0] == "cam": cam.cible += Vector3(float(a[1]), 0, float(a[2]))
 		else:
 			var xy := q.split_floats(",")
@@ -2229,5 +2278,18 @@ func _capture() -> void:
 		print("essai ", q, " sel=", sel, " selb=", selb, " mode=", mode, " pose=", pose_ok, " lumen=", int(S.money[moi]))
 	await get_tree().create_timer(attente).timeout
 	print("images/s ", ips, " pas ", pas_ms, " ms, entités ", S.ents.size(), " tick ", S.tick, " majs ", hud.n_maj, " tache ", tache, " acc ", acc, " triangles ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " appels ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " objets ", Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), " gpu_ms ", RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), " cpu_ms ", RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()))
+	if OS.get_environment("LZ_RECENSE") != "":      # essai : nombre de maillages par famille
+		var fam := {}
+		for id in vus:
+			var f: Dictionary = vus[id]
+			var k: String = ("bat " if f.isb else "unite ") + str(f.t)
+			fam[k] = fam.get(k, 0) + (f.n as Node).find_children("*", "GeometryInstance3D", true, false).size()
+		for c in monde.get_children(): fam["monde " + c.name.left(14)] = fam.get("monde " + c.name.left(14), 0) + c.find_children("*", "GeometryInstance3D", true, false).size() + (1 if c is GeometryInstance3D else 0)
+		for c in get_children():
+			if c != monde: fam["partie " + c.get_class()] = fam.get("partie " + c.get_class(), 0) + c.find_children("*", "GeometryInstance3D", true, false).size() + (1 if c is GeometryInstance3D else 0)
+		var cles := fam.keys()
+		cles.sort_custom(func(x, y): return fam[x] > fam[y])
+		for k in cles.slice(0, 22): print("essai recense ", k, " ", fam[k])
+	print("essai objets ", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)), " appels ", int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), " ktri ", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("LZ_SHOT"))
 	get_tree().quit()

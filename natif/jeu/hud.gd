@@ -30,6 +30,11 @@ var cartes := {}
 var n_maj := 0
 var arme_abandon := 0.0
 var arme_vendre := 0.0
+var arme_carte := ""
+var arme_carte_t := 0
+var p_info: PanelContainer
+var l_info: Label
+var tw_info: Tween
 
 func _style(fond: Color, bord: Color, ep := 2, rayon := 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -125,6 +130,19 @@ func _ready() -> void:
 		b.toggle_mode = true
 		boite_onglets.add_child(b)
 	if OS.get_environment("LZ_ONGLET") != "": onglet = int(OS.get_environment("LZ_ONGLET"))
+	# bandeau d'explication, au-dessus des cartes
+	p_info = PanelContainer.new()
+	p_info.add_theme_stylebox_override("panel", _style(Color(0.02, 0.04, 0.08, 0.92), Color(1.0, 0.8, 0.25, 0.9), 2, 6))
+	_ancre(p_info, 0, 1, 1, 1, 256, -262, -340, -176)
+	p_info.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	p_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_info.visible = false
+	l_info = Label.new()
+	l_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l_info.add_theme_font_size_override("font_size", 17)
+	l_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p_info.add_child(l_info)
+	racine.add_child(p_info)
 	boite_cartes = HBoxContainer.new()
 	_ancre(boite_cartes, 0, 1, 1, 1, 256, -96, -340, -8)
 	boite_cartes.add_theme_constant_override("separation", 6)
@@ -314,6 +332,51 @@ func _liste(S: Sim, moi: int) -> Array:
 	if onglet == 5: return ["e:caserne", "e:usine", "e:raffinerie", "e:tourelle", "noyau2", "noyau3"]
 	return ["drone", "noyau2", "noyau3", "blindage", "surtension", "soutes"]
 
+# Ce qu'apporte une carte, en clair, pour savoir dans quoi on investit.
+func _explique(t: String, S: Sim, moi: int) -> String:
+	if t.begins_with("e:"):
+		var b := t.substr(2)
+		var nv: int = S.niv[moi][b] + 1
+		if nv > 3: return "%s : niveau maximum atteint." % Sim.T[b].n
+		var pv_b := int(Sim.EVOL_PV_B * 100)
+		var quoi := ""
+		if b == "caserne": quoi = "Toute ton infanterie passe au niveau %d : +%d %% de vie et +%d %% de dégâts, pour les soldats déjà formés et les suivants." % [nv, int(Sim.EVOL_PV_U * 100), int(Sim.EVOL_DG_U * 100)]
+		elif b == "usine": quoi = "Tous tes engins passent au niveau %d : +%d %% de vie et +%d %% de dégâts, pour ceux déjà sortis et les suivants." % [nv, int(Sim.EVOL_PV_U * 100), int(Sim.EVOL_DG_U * 100)]
+		elif b == "raffinerie": quoi = "Chaque livraison de lumen rapporte %d %% de plus." % int(Sim.EVOL_REV * 100)
+		elif b == "tourelle": quoi = "Toutes tes tourelles frappent %d %% plus fort." % int(Sim.EVOL_DG_B * 100)
+		return "%s niveau %d (%d lumen). %s Vaut pour tous tes bâtiments de ce type, qui gagnent aussi %d %% de vie." % [Sim.T[b].n, nv, Sim.evol_cout(b, nv), quoi, pv_b]
+	if Sim.CORE.has(t):
+		return "%s (%d lumen). %s Le commando et les drones gagnent aussi un niveau." % [Sim.CORE[t].n, Sim.CORE[t].cost, Sim.CORE[t].d]
+	if Sim.RESEARCH.has(t): return "%s (%d lumen). %s" % [Sim.RESEARCH[t].n, Sim.RESEARCH[t].cost, Sim.RESEARCH[t].d]
+	if Sim.T.has(t): return "%s (%d lumen). %s" % [Sim.T[t].n, Sim.T[t].cost, str(Sim.T[t].get("d", ""))]
+	return ""
+
+# Un investissement (évolution, niveau du Noyau, amélioration) demande deux appuis : le premier
+# explique ce qu'il apporte, le second le lance. Une unité part au premier appui, avec son descriptif.
+func _carte_touchee(t: String) -> void:
+	var S: Sim = partie.S
+	var maint := Time.get_ticks_msec()
+	var invest: bool = t.begins_with("e:") or Sim.CORE.has(t) or Sim.RESEARCH.has(t)
+	var txt := _explique(t, S, partie.moi)
+	if invest and not (arme_carte == t and maint - arme_carte_t < 8000):
+		arme_carte = t
+		arme_carte_t = maint
+		_info(txt + "\nTouche encore la carte pour lancer.", 8.0)
+		return
+	arme_carte = ""
+	if txt != "" and not t.begins_with("p:"): _info(txt, 4.0)
+	partie.action("carte", t)
+
+func _info(txt: String, duree: float) -> void:
+	l_info.text = txt
+	p_info.visible = true
+	p_info.modulate.a = 1.0
+	if tw_info != null: tw_info.kill()
+	tw_info = p_info.create_tween()
+	tw_info.tween_interval(duree)
+	tw_info.tween_property(p_info, "modulate:a", 0.0, 0.4)
+	tw_info.tween_callback(func() -> void: p_info.visible = false)
+
 # Portrait d'une carte, tiré du modèle 3D (fabriqué par outils/portraits.tscn). null si la carte n'a pas de modèle.
 func _portrait(t: String, fac: String) -> Texture2D:
 	var noms: Array = []
@@ -348,7 +411,7 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 		else:
 			for t in l:
 				var img := _portrait(t, S.fac[moi])
-				var b := bouton("", partie.action.bind("carte", t), Vector2(150 if onglet == 4 else ((158 if onglet == 5 else 178) if img != null else 122), 84))
+				var b := bouton("", _carte_touchee.bind(t), Vector2(150 if onglet == 4 else ((158 if onglet == 5 else 178) if img != null else 122), 84))
 				b.add_theme_font_size_override("font_size", (13 if onglet == 5 else 14) if img != null else 15)
 				if img != null:
 					b.icon = img
@@ -365,6 +428,7 @@ func _maj_cartes(S: Sim, moi: int) -> void:
 	if partie.mode == "pose":
 		var d: Dictionary = Sim.T[partie.pose_t]
 		(cartes["_pose"] as Label).text = "%s (%d lumen)\n%s" % [d.n, d.cost, "Déplace la carte pour choisir l'endroit" if partie.pose_ok == "" else partie.pose_ok]
+		if not p_info.visible or l_info.text != _explique(partie.pose_t, S, moi): _info(_explique(partie.pose_t, S, moi), 6.0)
 		return
 	# files d'attente
 	var nq := {}
@@ -448,10 +512,15 @@ func _maj_actions(S: Sim, moi: int) -> void:
 	a.append(["zone", "Zone" if partie.mode != "zone" else "Trace\nla zone", CYAN if partie.mode != "zone" else or_])
 	a.append(["micro", "Micro", Color(0.7, 0.4, 1.0)])
 	a.append(["armee", "Armée", CYAN])
+	# qui est guidé en ce moment : le bouton correspondant reste allumé
+	var a_com: bool = com != null and partie.sel.has(com.id)
+	var a_arm: bool = partie.sel.size() > (1 if a_com else 0)
+	for q in a:
+		if (q[0] == "commando" and a_com) or (q[0] == "armee" and a_arm): q.append(true)
 	a.append(["base", "Base", CYAN])
 	a.append(["pause", "Pause", CYAN])
 	var sig := ""
-	for q in a: sig += q[0] + q[1] + "|"
+	for q in a: sig += q[0] + q[1] + ("*" if q.size() > 3 else "") + "|"
 	if sig == sig_actions: return
 	sig_actions = sig
 	for c in boite_actions.get_children():
@@ -467,6 +536,10 @@ func _maj_actions(S: Sim, moi: int) -> void:
 	for q in a:
 		var b := bouton(q[1], partie.action.bind(q[0]), Vector2(88, 58), q[2])
 		b.add_theme_font_size_override("font_size", 15)
+		if q.size() > 3:
+			var allume := _style(Color(0.95, 0.75, 0.15, 0.95), Color(1, 1, 1, 1), 3)
+			for etat in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(etat, allume)
+			for coul in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(coul, Color(0.05, 0.04, 0.0))
 		boite_actions.add_child(b)
 	var lignes := int(ceil(a.size() / 3.0))
 	boite_actions.offset_top = -8 - lignes * 64
