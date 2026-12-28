@@ -202,6 +202,11 @@ func _eau() -> void:
 	mat_eau.shader = load("res://jeu/eau.gdshader")
 	mat_eau.set_shader_parameter("bruit", load("res://tex/bruit.png"))
 	mat_eau.set_shader_parameter("taille", N * E)
+	var im := Image.create(N, N, false, Image.FORMAT_L8)
+	for y in N:
+		for x in N: im.set_pixel(x, y, Color.WHITE if _ter(x, y) == 2 else Color.BLACK)
+	im.resize(N * 4, N * 4, Image.INTERPOLATE_CUBIC)
+	mat_eau.set_shader_parameter("rive", ImageTexture.create_from_image(im))
 	var p := PlaneMesh.new()
 	p.size = Vector2((N + 20) * E, (N + 20) * E)
 	var mi := MeshInstance3D.new()

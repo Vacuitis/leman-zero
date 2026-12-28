@@ -37,6 +37,13 @@ func _style(fond: Color, bord: Color, ep := 2, rayon := 8) -> StyleBoxFlat:
 	s.border_color = bord
 	s.set_border_width_all(ep)
 	s.set_corner_radius_all(rayon)
+	if rayon >= 8 and ep >= 2:
+		# coins coupés, base épaisse et léger halo de la couleur d'accent : allure de pupitre plutôt que de bouton plat
+		s.corner_detail = 1
+		s.set_corner_radius_all(rayon + 3)
+		s.border_width_bottom = ep + 2
+		s.shadow_color = Color(bord.r, bord.g, bord.b, 0.22 * bord.a)
+		s.shadow_size = 5
 	s.content_margin_left = 8
 	s.content_margin_right = 8
 	s.content_margin_top = 4
@@ -85,14 +92,14 @@ func _ready() -> void:
 	racine.add_child(messages)
 	# carte réduite, en bas à gauche
 	var cadre := Panel.new()
-	cadre.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.7), CYAN * Color(1, 1, 1, 0.6)))
+	cadre.add_theme_stylebox_override("panel", _style(Color(0, 0, 0, 0.85), CYAN * Color(1, 1, 1, 0.85), 3, 10))
 	_ancre(cadre, 0, 1, 0, 1, 56, -196, 244, -8)
 	racine.add_child(cadre)
 	mini = TextureRect.new()
 	mini.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mini.stretch_mode = TextureRect.STRETCH_SCALE
 	mini.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_ancre(mini, 0, 0, 1, 1, 4, 4, -4, -4)
+	_ancre(mini, 0, 0, 1, 1, 7, 7, -7, -9)
 	mini.mouse_filter = Control.MOUSE_FILTER_STOP
 	mini.gui_input.connect(_mini_touche)
 	cadre.add_child(mini)
@@ -496,19 +503,19 @@ func _maj_mini(S: Sim, moi: int) -> void:
 	var V: PackedByteArray = S.vis[moi]
 	var X: PackedByteArray = S.expl[moi]
 	for i in N * N:
-		var r := 58
-		var g := 56
-		var b := 70
+		var r := 124
+		var g := 104
+		var b := 108
 		var t := S.ter[i]
 		if t == 1:
-			r = 112; g = 112; b = 128
+			r = 58; g = 60; b = 84
 		elif t == 2:
-			r = 14; g = 60; b = 84
+			r = 22; g = 92; b = 190
 		elif t == 3:
-			r = 90; g = 70; b = 60
+			r = 84; g = 78; b = 96
 		if S.cr[i] > 1:
 			r = 30; g = 230; b = 250
-		var k := 256 if V[i] == 1 else (140 if X[i] == 1 else 0)
+		var k := 256 if V[i] == 1 else (120 if X[i] == 1 else 0)
 		d[i * 3] = (r * k) >> 8
 		d[i * 3 + 1] = (g * k) >> 8
 		d[i * 3 + 2] = (b * k) >> 8
