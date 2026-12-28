@@ -215,6 +215,18 @@ var grille_g: AStarGrid2D
 var grille_h: AStarGrid2D
 var terrain_change := false
 var pois: Array = []
+# Avant-postes : positions fortes à prendre sur la carte (demande de Nico du 28.12). Pas d'écran à part :
+# les unités armées proches l'entament, il riposte, et il passe au camp qui l'a fait tomber. Tenu, il
+# rapporte du lumen, voit autour de lui et peut recevoir trois niveaux de défense.
+var postes: Array = []
+const POSTE_PV := 1500.0
+const POSTE_PV_NEUTRE := 700.0
+const POSTE_R := 5.0            # rayon d'assaut : il faut rester à portée pour l'entamer
+const POSTE_TIR := 6.5          # portée de ses canons une fois tenu (4,5 quand il est neutre)
+const POSTE_DPS := 24.0         # dégâts par seconde de ses canons, par cible
+const POSTE_REV := 3.0          # lumen par seconde
+const POSTE_PART := 0.6         # part des dégâts des unités qui porte sur l'avant-poste
+const POSTE_DEF := [{"c": 400, "n": "Canons doublés", "d": "Deux cibles à la fois et tirs 60 % plus forts."}, {"c": 700, "n": "Blindage", "d": "Résistance portée de 1 500 à 2 600."}, {"c": 1100, "n": "Atelier de campagne", "d": "Soigne et répare tes unités proches, 6 points par seconde."}]
 var duel = null
 var sab_fait: Array = []
 var perm: Array = []                 # ordres permanents par camp : {tour, troupe, engin, repare}
@@ -423,6 +435,34 @@ func gen_map() -> void:
 			if hyp(q.x - x, q.y - y) < 14: bad = true
 		if bad: continue
 		pois.append({"x": x + 0.5, "y": y + 0.5, "k": "grotte" if pois.size() % 2 == 0 else "hangar", "etat": 0, "s": -1, "prime": 1 if rnd() < 0.5 else 0})
+	# avant-postes : loin des bases, et en duel à peu près à égale distance des deux camps
+	postes = []
+	var npo := 2 + (1 if n > 2 else 0) + (1 if ech > 1.9 else 0)
+	te = 0
+	while postes.size() < npo and te < 900:
+		te += 1
+		var x := 7 + int(rnd() * (N - 14))
+		var y := 7 + int(rnd() * (N - 14))
+		var bad := false
+		for a in range(-2, 3):
+			for b in range(-2, 3):
+				var j := (y + b) * N + x + a
+				if ter[j] != 0 or crm[j] > 0: bad = true
+		var dmin := 1e9
+		var dmax := 0.0
+		for q in start:
+			var dq := hyp(q.x - x, q.y - y)
+			dmin = minf(dmin, dq)
+			dmax = maxf(dmax, dq)
+		if dmin < 22 or (te < 600 and dmax - dmin > 0.3 * dmax): bad = true
+		for f in fields:
+			if hyp(f.x - x, f.y - y) < 8: bad = true
+		for q in pois:
+			if hyp(q.x - x, q.y - y) < 10: bad = true
+		for q in postes:
+			if hyp(q.x - x, q.y - y) < 18: bad = true
+		if bad: continue
+		postes.append({"x": x + 0.5, "y": y + 0.5, "s": -1, "hp": POSTE_PV_NEUTRE, "lv": 0, "lt": -99.0})
 	var k0 := int(rnd() * Q)
 	var s2: Array = []
 	var f2: Array = []
@@ -434,7 +474,7 @@ func gen_map() -> void:
 	fields = f2
 
 # ---------- sauvegarde ----------
-const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech", "perm", "niv"]
+const A_GARDER := ["n", "N", "t", "tick", "nid", "ents", "proj", "over", "dead", "fac", "lvl", "auto", "money", "inc", "up", "emp", "lv", "ult", "strikes", "st", "ai", "res", "tide_at", "sd", "gu", "start", "fields", "props", "ter", "cr", "crm", "occ", "vis", "expl", "crl", "sab_fait", "resp", "cap_t", "graine", "pois", "duel", "ech", "perm", "niv", "postes"]
 var graine := 1
 
 # Tout l'état de la partie, en un bloc d'octets à écrire dans un fichier.
@@ -754,6 +794,13 @@ func vision() -> void:
 					_lit(v2, e2, int(e.x), int(e.y), 2)
 					V[s] = v2
 					E[s] = e2
+	for P in postes:
+		if P.s >= 0 and dead[P.s] == 0:
+			var v3: PackedByteArray = V[P.s]
+			var e3: PackedByteArray = E[P.s]
+			_lit(v3, e3, int(P.x), int(P.y), 8)
+			V[P.s] = v3
+			E[P.s] = e3
 	for s in n:
 		vis[s] = V[s]
 		expl[s] = E[s]
@@ -800,8 +847,9 @@ func hurt(e: Dictionary, v: float, by, side: int) -> void:
 	if e.hp <= 0:
 		st[e.s].lost += 1
 		var qui: int = by.s if by != null else side
-		if e.isb: st[qui].razed += 1
-		else: st[qui].kill += 1
+		if qui >= 0:
+			if e.isb: st[qui].razed += 1
+			else: st[qui].kill += 1
 		if by != null and not by.isb: by.kl += 1
 		ev.append({"k": "die", "id": e.id, "t": e.t, "s": e.s, "a": e.a, "x": e.x, "y": e.y, "b": e.isb, "z": T[e.t].size if e.isb else T[e.t].r * 2})
 
@@ -1304,6 +1352,88 @@ func fixer(s: int, id: int) -> void:
 	var b = map.get(id)
 	if b != null and b.s == s and b.isb and b.sab == 1 and b.fix <= 0: b.fix = float(T[b.t].time)
 
+func poste_pv_max(P: Dictionary) -> float:
+	if P.s < 0: return POSTE_PV_NEUTRE
+	return 2600.0 if P.lv >= 2 else POSTE_PV
+
+# Deux fois par seconde : tirs de l'avant-poste, assaut des unités à portée, prise, revenu, soins.
+func _postes() -> void:
+	var pas := DT * 10
+	for i in postes.size():
+		var P: Dictionary = postes[i]
+		if P.s >= 0 and dead[P.s] == 1:
+			P.s = -1
+			P.lv = 0
+			P.hp = minf(P.hp, POSTE_PV_NEUTRE)
+		var portee: float = POSTE_TIR if P.s >= 0 else 4.5
+		var cibles: Array = []
+		var degats := {}
+		var amis: Array = []
+		for e in ents:
+			if e.isb or e.hp <= 0: continue
+			var d := hyp(e.x - P.x, e.y - P.y)
+			if d > portee: continue
+			if e.s == P.s:
+				if d < POSTE_R: amis.append(e)
+				continue
+			if e.inv > t: continue
+			var d0: Dictionary = T[e.t]
+			if d0.w == "" or d0.w == "hack": continue      # drones de récolte : ni visés ni assaillants
+			cibles.append([d, e])
+			if d < POSTE_R: degats[e.s] = degats.get(e.s, 0.0) + power1(e) / maxf(0.2, d0.cd) * POSTE_PART * pas
+		if not cibles.is_empty():
+			cibles.sort_custom(func(a, b): return a[0] < b[0])
+			var dps: float = POSTE_DPS * (0.7 if P.s < 0 else (1.6 if P.lv >= 1 else 1.0))
+			for k in mini(cibles.size(), 2 if P.lv >= 1 and P.s >= 0 else 1):
+				var e: Dictionary = cibles[k][1]
+				ev.append({"k": "ptir", "i": i, "x": e.x, "y": e.y, "id": e.id})
+				hurt(e, dps * pas, null, P.s)
+		var total := 0.0
+		var meneur := -1
+		for s2 in degats:
+			total += degats[s2]
+			if meneur < 0 or degats[s2] > degats[meneur]: meneur = s2
+		if total > 0.0:
+			P.hp -= total
+			P.lt = t
+			if P.hp <= 0:
+				var avant: int = P.s
+				P.s = meneur
+				P.lv = 0
+				P.hp = POSTE_PV * 0.4
+				st[meneur].razed += 1
+				ev.append({"k": "poste", "i": i, "s": meneur, "old": avant, "x": P.x, "y": P.y})
+		elif P.s >= 0:
+			if t - P.lt > 6.0: P.hp = minf(poste_pv_max(P), P.hp + poste_pv_max(P) * 0.012 * pas)
+		if P.s >= 0:
+			money[P.s] += POSTE_REV * pas * FACTIONS[fac[P.s]].eco
+			st[P.s].lum += POSTE_REV * pas
+			if P.lv >= 3:
+				for e in amis:
+					if e.hp < e.mhp: e.hp = minf(e.mhp, e.hp + 6.0 * pas)
+
+func poste_pourquoi(s: int, i: int) -> String:
+	if i < 0 or i >= postes.size() or postes[i].s != s: return "Cet avant-poste n'est pas à toi"
+	if postes[i].lv >= 3: return "Défenses au maximum"
+	if money[s] < POSTE_DEF[postes[i].lv].c: return "Lumen insuffisant"
+	return ""
+
+func poste_defense(s: int, i: int) -> String:
+	var w := poste_pourquoi(s, i)
+	if w != "": return w
+	var P: Dictionary = postes[i]
+	money[s] -= POSTE_DEF[P.lv].c
+	P.lv += 1
+	if P.lv == 2: P.hp += 1100.0
+	ev.append({"k": "pdef", "i": i, "s": s, "lv": P.lv, "x": P.x, "y": P.y})
+	return ""
+
+# Point de renfort : les unités qui sortent des casernes et des usines rejoignent l'avant-poste.
+func poste_rallie(s: int, i: int) -> void:
+	if i < 0 or i >= postes.size() or postes[i].s != s: return
+	for e in ents:
+		if e.s == s and e.isb and (e.t == "caserne" or e.t == "usine"): rally(s, e.id, postes[i].x, postes[i].y + 3.6)
+
 func _poi_gagne(s: int, P: Dictionary) -> void:
 	P.etat = 1
 	P.s = s
@@ -1458,6 +1588,7 @@ func step() -> void:
 	for c in cells: (c as Array).clear()
 	for e in ents: (cells[clampi(int(e.y / 4.0), 0, cw - 1) * cw + clampi(int(e.x / 4.0), 0, cw - 1)] as Array).append(e)
 	if tick % 5 == 0: vision()
+	if tick % 10 == 0: _postes()
 	if tick % 20 == 0:
 		for i in crl:
 			if cr[i] < crm[i]: cr[i] = minf(crm[i], cr[i] + 0.45)
@@ -2204,6 +2335,35 @@ func think(s: int) -> void:
 		for u in pool:
 			if u.o.k == "idle" and u.tg == 0 and hyp(u.x - gx, u.y - gy) > 8: ids.append(u.id)
 		if not ids.is_empty(): order(s, ids, "amove", gx, gy)
+
+	# avant-postes : un détachement va prendre le plus proche qui n'est pas à nous, puis rentre dans le rang
+	var det: Array = mine.filter(func(u): return u.g == 3)
+	var but := -1
+	var dbut := 1e9
+	for i in postes.size():
+		var P: Dictionary = postes[i]
+		if P.s == s: continue
+		var dm := hyp(P.x - me.x, P.y - me.y)
+		if dm < dbut and dm < hyp(P.x - foe.x, P.y - foe.y) * 1.25:
+			dbut = dm
+			but = i
+	if but < 0 or alert != null:
+		for u in det: u.g = 0
+	else:
+		if det.size() < 3 and t > 90 and pool.size() >= 6:
+			var prix := 0.0
+			for u in pool:
+				if prix > 1300 or u.t == "explo": continue
+				u.g = 3
+				det.append(u)
+				prix += T[u.t].cost
+			pool = mine.filter(func(u): return u.g == 0)
+		var ids3: Array = []
+		for u in det:
+			if u.tg == 0 and (u.o.k == "idle" or hyp(u.o.get("x", u.x) - postes[but].x, u.o.get("y", u.y) - postes[but].y) > 5) and hyp(u.x - postes[but].x, u.y - postes[but].y) > 4.4: ids3.append(u.id)
+		if not ids3.is_empty(): order(s, ids3, "amove", postes[but].x, postes[but].y + 3.4)
+	for i in postes.size():
+		if postes[i].s == s and postes[i].lv < (1 if A.l == "facile" else 3) and money[s] > POSTE_DEF[postes[i].lv].c + 900: poste_defense(s, i)
 
 	# offensive par vagues
 	var pv := 0.0

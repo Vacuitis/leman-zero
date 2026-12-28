@@ -367,6 +367,23 @@ func _carte_touchee(t: String) -> void:
 	if txt != "" and not t.begins_with("p:"): _info(txt, 4.0)
 	partie.action("carte", t)
 
+# Défense d'avant-poste : premier appui, l'explication ; second appui, l'achat.
+func _defense_touchee() -> void:
+	var S: Sim = partie.S
+	if partie.selp < 0 or partie.selp >= S.postes.size(): return
+	var P: Dictionary = S.postes[partie.selp]
+	if P.lv >= 3: return
+	var maint := Time.get_ticks_msec()
+	var cle := "pdef%d" % P.lv
+	if arme_carte == cle and maint - arme_carte_t < 8000:
+		arme_carte = ""
+		partie.action("pdef")
+		return
+	arme_carte = cle
+	arme_carte_t = maint
+	var d: Dictionary = Sim.POSTE_DEF[P.lv]
+	_info("%s (%d lumen). %s\nTouche encore le bouton pour acheter." % [d.n, d.c, d.d], 8.0)
+
 func _info(txt: String, duree: float) -> void:
 	l_info.text = txt
 	p_info.visible = true
@@ -501,6 +518,11 @@ func _maj_actions(S: Sim, moi: int) -> void:
 				a.append(["evoluer", "Évolue…" if we == "En cours" else "Évoluer\n%d" % Sim.evol_cout(b.t, S.niv[moi][b.t] + 1), or_ if we == "" else Color(0.4, 0.4, 0.45)])
 			a.append(["vendre", "Vendre", rouge])
 		a.append(["desel", "Lâcher", CYAN])
+	if partie.selp >= 0 and partie.selp < S.postes.size() and S.postes[partie.selp].s == moi:
+		var Pp: Dictionary = S.postes[partie.selp]
+		if Pp.lv < 3: a.append(["pdef?", "Défense %d\n%d" % [Pp.lv + 1, Sim.POSTE_DEF[Pp.lv].c], or_ if S.poste_pourquoi(moi, partie.selp) == "" else Color(0.4, 0.4, 0.45)])
+		a.append(["prallie", "Renforts\nici", CYAN])
+		a.append(["desel", "Lâcher", CYAN])
 	if S.ult_ready(moi): a.append(["ultime", "ULTIME", or_])
 	if S.lv[moi] >= 2: a.append(["iem", "IEM" if S.emp_ready(moi) else "IEM %d s" % int(S.emp[moi] - S.t), CYAN if S.emp_ready(moi) else Color(0.4, 0.4, 0.45)])
 	if com != null:
@@ -534,7 +556,7 @@ func _maj_actions(S: Sim, moi: int) -> void:
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		boite_actions.add_child(v)
 	for q in a:
-		var b := bouton(q[1], partie.action.bind(q[0]), Vector2(88, 58), q[2])
+		var b := bouton(q[1], _defense_touchee if q[0] == "pdef?" else partie.action.bind(q[0]), Vector2(88, 58), q[2])
 		b.add_theme_font_size_override("font_size", 15)
 		if q.size() > 3:
 			var allume := _style(Color(0.95, 0.75, 0.15, 0.95), Color(1, 1, 1, 1), 3)
@@ -554,6 +576,9 @@ func _maj_sel(S: Sim, moi: int) -> void:
 			if b.sab == 1: txt += "  SABOTÉ" + ("  remise en état %d s" % int(b.fix) if b.fix > 0 else "  : touche « Remettre en état »")
 			elif not b.q.is_empty(): txt += "  file : %d" % b.q.size()
 			if b.t == "caserne" or b.t == "usine" or b.t == "noyau": txt += "  (touche le sol pour fixer le point de ralliement)"
+	elif partie.selp >= 0 and partie.selp < S.postes.size():
+		var Pq: Dictionary = S.postes[partie.selp]
+		txt = "Avant-poste  défense %d sur 3  résistance %d %%  +%d lumen par seconde" % [Pq.lv, int(100 * Pq.hp / S.poste_pv_max(Pq)), int(Sim.POSTE_REV)]
 	elif not partie.sel.is_empty():
 		var c := {}
 		for id in partie.sel:
@@ -604,6 +629,16 @@ func _maj_mini(S: Sim, moi: int) -> void:
 				d[i] = int(col.r * 255)
 				d[i + 1] = int(col.g * 255)
 				d[i + 2] = int(col.b * 255)
+	for P in S.postes:
+		if X[int(P.y) * N + int(P.x)] == 0: continue
+		var cp: Color = Partie.COUL[S.fac[P.s]] if P.s >= 0 else Color.WHITE
+		for y in range(int(P.y) - 2, int(P.y) + 3):
+			for x in range(int(P.x) - 2, int(P.x) + 3):
+				if absi(x - int(P.x)) + absi(y - int(P.y)) > 2: continue
+				var i := (y * N + x) * 3
+				d[i] = int(cp.r * 255)
+				d[i + 1] = int(cp.g * 255)
+				d[i + 2] = int(cp.b * 255)
 	for P in S.pois:
 		if X[int(P.y) * N + int(P.x)] == 0: continue
 		for y in range(int(P.y) - 1, int(P.y) + 2):

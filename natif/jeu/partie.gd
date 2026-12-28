@@ -37,6 +37,8 @@ var acc := 0.0
 var t_sync := 0.0
 var pause := false
 var fini := false
+var postes_vus: Array = []     # affichage des avant-postes, dans l'ordre de S.postes
+var selp := -1                # avant-poste choisi au doigt
 var vus := {}                 # id -> fiche d'affichage
 var file_ordres: Array = []
 var sel: Array = []           # unités choisies
@@ -143,6 +145,7 @@ func _ready() -> void:
 		var q: Array = monde.quartiers[int(OS.get_environment("LZ_VILLE")) % monde.quartiers.size()]
 		cam.cible = monde.w(q[q.size() / 2] % S.N, q[q.size() / 2] / S.N) * Vector3(1, 0, 1)
 		print("essai quartiers ", monde.quartiers.size(), " tailles ", monde.quartiers.map(func(c): return c.size()))
+	_postes_cree()
 	for L in monde.lieux:
 		var g := _unite("gardien", moi)
 		(g.n as Node3D).position = Vector3(3.2, 0, 3.4)
@@ -150,6 +153,16 @@ func _ready() -> void:
 		(L.n as Node3D).add_child(g.n)
 		_joue(g, "idle")
 		L["garde"] = g.n
+	if OS.get_environment("LZ_POSTE") != "" and not S.postes.is_empty():      # essai : « n » centre la caméra, « n,niveau » le donne au joueur
+		var ap := OS.get_environment("LZ_POSTE").split(",")
+		var Pe: Dictionary = S.postes[int(ap[0])]
+		if ap.size() > 1:
+			Pe.s = moi
+			Pe.lv = int(ap[1])
+			Pe.hp = S.poste_pv_max(Pe) * 0.7
+			_poste_maj(int(ap[0]))
+			selp = int(ap[0])
+		cam.cible = monde.w(Pe.x, Pe.y) * Vector3(1, 0, 1)
 	if OS.get_environment("LZ_POI") != "" and not S.pois.is_empty():
 		cam.cible = monde.w(S.pois[int(OS.get_environment("LZ_POI"))].x, S.pois[int(OS.get_environment("LZ_POI"))].y) * Vector3(1, 0, 1)
 	_marqueurs()
@@ -945,6 +958,97 @@ func _chantier(f: Dictionary, pr: float, col: Color) -> void:
 		ch = g
 	((ch as Node3D).get_node("plan") as Node3D).position.y = 0.1 + H * pr
 
+# ---------- avant-postes ----------
+const GRIS_NEUTRE := Color(0.8, 0.82, 0.9)
+
+func _postes_cree() -> void:
+	for i in S.postes.size():
+		var P: Dictionary = S.postes[i]
+		var n := Node3D.new()
+		n.position = monde.w(P.x, P.y)
+		add_child(n)
+		monde.degage(int(P.x) - 2, int(P.y) - 2, 5)
+		var fixe := Node3D.new()
+		n.add_child(fixe)
+		var sombre := mat_metal(Color(0.11, 0.12, 0.16))
+		var c8 := cyl(fixe, 4.3, 0.5, Vector3(0, 0.25, 0), sombre, 4.6, false)
+		(c8.mesh as CylinderMesh).radial_segments = 8
+		_meshy(fixe, "caserne_tough_n2", 4.8, Vector3(0, 0.45, 0), 0.0, 0.02, 0.3, 5.0)
+		cyl(fixe, 0.09, 8.0, Vector3(0, 4.4, -1.6), sombre, -1.0, false)
+		# pièces à la couleur du propriétaire : un seul matériau, recoloré à chaque prise
+		var mat: StandardMaterial3D = mat_neon(GRIS_NEUTRE, 4.0).duplicate()
+		boite(n, Vector3(1.9, 1.0, 0.06), Vector3(1.0, 7.7, -1.6), mat, false)
+		var tm := TorusMesh.new()
+		tm.inner_radius = Sim.POSTE_R * E - 0.12
+		tm.outer_radius = Sim.POSTE_R * E
+		tm.rings = 48
+		tm.ring_segments = 4
+		var an := forme(n, tm, Vector3(0, 0.12, 0), mat, false)
+		an.scale.y = 0.2
+		for k in 8:
+			var a := k * PI / 4 + PI / 8
+			var b := boite(n, Vector3(1.6, 0.1, 0.1), Vector3(sin(a), 0, cos(a)) * 4.35 + Vector3(0, 0.52, 0), mat, false)
+			b.rotation.y = a + PI / 2
+		var tours: Array = []
+		for k in 4:
+			var a := k * PI / 2 + PI / 4
+			var piv := Node3D.new()
+			piv.position = Vector3(sin(a), 0, cos(a)) * 3.4 + Vector3(0, 0.5, 0)
+			piv.rotation.y = a
+			_meshy(piv, "tourelle", 1.7, Vector3.ZERO)
+			n.add_child(piv)
+			tours.append(piv)
+		var blindage := Node3D.new()
+		n.add_child(blindage)
+		for k in 8:
+			var a := k * PI / 4
+			var pl := boite(blindage, Vector3(2.6, 1.5, 0.22), Vector3(sin(a), 0, cos(a)) * 4.55 + Vector3(0, 0.9, 0), mat_metal(Color(0.2, 0.21, 0.26)), false)
+			pl.rotation = Vector3(-0.3, a, 0)
+		var atelier := Node3D.new()
+		n.add_child(atelier)
+		var vert := mat_neon(Color(0.3, 1.0, 0.5), 5.0)
+		boite(atelier, Vector3(1.5, 0.4, 0.12), Vector3(0, 6.2, 1.2), vert, false)
+		boite(atelier, Vector3(0.4, 1.5, 0.12), Vector3(0, 6.2, 1.2), vert, false)
+		var texte := enseigne(n, "AVANT-POSTE", Vector3(0, 9.3, 0), GRIS_NEUTRE, 110)
+		var lum := lampe(n, Vector3(0, 4.5, 2.5), GRIS_NEUTRE, 12.0, 2.5)
+		_detail(n, 0.6)
+		postes_vus.append({"n": n, "mat": mat, "tours": tours, "blindage": blindage, "atelier": atelier, "texte": texte, "lampe": lum})
+		_poste_maj(i)
+
+func _poste_maj(i: int) -> void:
+	var P: Dictionary = S.postes[i]
+	var v: Dictionary = postes_vus[i]
+	var col: Color = COUL[S.fac[P.s]] if P.s >= 0 else GRIS_NEUTRE
+	(v.mat as StandardMaterial3D).albedo_color = col
+	(v.mat as StandardMaterial3D).emission = col
+	(v.texte as Label3D).modulate = col
+	(v.lampe as OmniLight3D).light_color = col
+	for k in 4: (v.tours[k] as Node3D).visible = k % 2 == 0 or (P.s >= 0 and P.lv >= 1)
+	(v.blindage as Node3D).visible = P.s >= 0 and P.lv >= 2
+	(v.atelier as Node3D).visible = P.s >= 0 and P.lv >= 3
+
+func _poste_evenement(q: Dictionary) -> void:
+	var P: Dictionary = S.postes[q.i]
+	var ici := monde.w(P.x, P.y)
+	if q.k == "ptir":
+		if not _vu(P.x, P.y) and not _vu(q.x, q.y): return
+		var col: Color = COUL[S.fac[P.s]] if P.s >= 0 else GRIS_NEUTRE
+		var vers := monde.w(q.x, q.y, 0.9)
+		var a := atan2(vers.x - ici.x, vers.z - ici.z)
+		rayon(ici + Vector3(sin(a) * 3.2, 2.0, cos(a) * 3.2), vers, col.lerp(Color.WHITE, 0.4), 0.1)
+		sons.joue("laser", ici, -7.0, 0.07, 0.8)
+		return
+	_poste_maj(q.i)
+	_onde_or(ici + Vector3(0, 0.4, 0), 5.0)
+	if q.k == "poste":
+		sons.joue("pose", ici, 0.0)
+		if q.s == moi: hud.dit("Avant-poste pris ! Il te rapporte du lumen et surveille les environs.", true)
+		elif q.old == moi:
+			hud.dit("Tu as perdu un avant-poste !", true)
+			if selp == q.i: selp = -1
+		elif _vu(P.x, P.y): hud.dit("L'ennemi a pris un avant-poste")
+	hud_sale = true
+
 func _cyl(parent: Node3D, r: float, h: float, p: Vector3, mat: Material, fuseau := 1.0) -> MeshInstance3D:
 	var cm := CylinderMesh.new()
 	cm.top_radius = r * fuseau
@@ -1180,6 +1284,13 @@ func _affiche(dt: float) -> void:
 			var pb := monde.w(p.x, p.y, f.haut + f.vol + 0.5)
 			mm_barre.set_instance_transform(nb, Transform3D(Basis().scaled(Vector3(larg, 0.26, 1)), pb))
 			mm_barre.set_instance_custom_data(nb, Color(f.hp, f.prog if f.isb else 1.0, 0, 0))
+			nb += 1
+	for i in S.postes.size():
+		var P: Dictionary = S.postes[i]
+		var pm: float = S.poste_pv_max(P)
+		if nb < 300 and (P.hp < pm * 0.995 or selp == i):
+			mm_barre.set_instance_transform(nb, Transform3D(Basis().scaled(Vector3(5.0, 0.3, 1)), monde.w(P.x, P.y, 10.6)))
+			mm_barre.set_instance_custom_data(nb, Color(clampf(P.hp / pm, 0.0, 1.0), 1.0, 0, 0))
 			nb += 1
 	mm_anneau.visible_instance_count = na
 	mm_grade.visible_instance_count = ng
@@ -1624,6 +1735,7 @@ func _evenement(q: Dictionary) -> void:
 		pass
 	elif k == "evol":
 		_evol_vue(q)
+	elif k == "ptir" or k == "poste" or k == "pdef": _poste_evenement(q)
 	elif k == "level":
 		if q.s == moi: hud.dit("Noyau niveau %d atteint" % q.l, true)
 		else: hud.dit("L'ennemi passe au niveau %d" % q.l)
@@ -1896,6 +2008,24 @@ func _tape(pos: Vector2) -> void:
 		mode = ""
 		ordre(func() -> void: S.capa_fire(moi, c.x, c.y))
 		return
+	selp = -1
+	for i in S.postes.size():
+		var P: Dictionary = S.postes[i]
+		if Sim.hyp(P.x - c.x, P.y - c.y) > 2.8: continue
+		if P.s == moi and sel.is_empty():
+			selp = i
+			selb = 0
+			hud_sale = true
+			return
+		if P.s != moi and not sel.is_empty():
+			var ids1 := sel.duplicate()
+			ordre(func() -> void: S.order(moi, ids1, "amove", P.x, P.y + 3.4))
+			marque(P.x, P.y, Sim.POSTE_R, Color(1, 0.2, 0.15), 1.0)
+			hud.dit("Assaut de l'avant-poste : tes unités doivent rester dans le cercle")
+			return
+		if P.s != moi:
+			hud.dit("Avant-poste %s : envoie des unités armées dans le cercle pour le prendre" % ("neutre" if P.s < 0 else "ennemi"))
+			return
 	if _a_commando() != 0:
 		for i in S.pois.size():
 			var P: Dictionary = S.pois[i]
@@ -2117,7 +2247,17 @@ func action(k: String, arg = null) -> void:
 			mode = "" if mode == "zone" else "zone"
 			cam.bloque = mode == "zone"
 		"assaut": assaut = not assaut
+		"pdef":
+			var ip := selp
+			ordre(func() -> void:
+				var w := S.poste_defense(moi, ip)
+				if w != "": hud.dit(w))
+		"prallie":
+			var ip := selp
+			ordre(func() -> void: S.poste_rallie(moi, ip))
+			hud.dit("Tes nouvelles unités rejoindront cet avant-poste")
 		"desel":
+			selp = -1
 			sel = []
 			selb = 0
 			cible_sab = 0
