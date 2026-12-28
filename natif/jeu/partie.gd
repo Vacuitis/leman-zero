@@ -1320,7 +1320,9 @@ func _evenement(q: Dictionary) -> void:
 		var de := monde.w(q.x, q.y, h0)
 		var vers := monde.w(q.x2, q.y2, 3.2 if q.a2 == 1 else (1.6 if q.b2 == 1 else 1.0))
 		var w0: String = q.w
-		sons.joue("canon" if w0 in ["can", "mis", "pla"] else ("laser" if w0 in ["rail", "las", "volt", "bolt", "arc", "hack"] else ("choc" if w0 in ["bat", "chain", "kat", "flam", "ham"] else "tir")), de, -4.0)
+		# une hauteur de son par arme, pour qu'on reconnaisse à l'oreille qui tire
+		var ton: float = {"can": 0.8, "mis": 1.25, "pla": 0.55, "rail": 0.6, "las": 1.0, "volt": 0.75, "bolt": 1.35, "arc": 1.6, "hack": 0.45, "bat": 0.8, "chain": 1.4, "kat": 1.8, "flam": 0.5, "ham": 0.55, "pist": 1.0}.get(w0, 1.0)
+		sons.joue("canon" if w0 in ["can", "mis", "pla"] else ("laser" if w0 in ["rail", "las", "volt", "bolt", "arc", "hack"] else ("choc" if w0 in ["bat", "chain", "kat", "flam", "ham"] else "tir")), de, -4.0, 0.07, ton)
 		var w: String = q.w
 		var sol := monde.w(q.x2, q.y2, 0.25)
 		if w == "chain":      # chaîne électrifiée des Crazy
