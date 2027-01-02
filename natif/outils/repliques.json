@@ -3,7 +3,7 @@
   "crazy": {
     "style": "motard déjanté, voix rauque et rieuse, rapide",
     "choix": ["Ouais, chef ?", "Ça va chauffer !", "Le gang écoute.", "Moteur chaud !"],
-    "ordre": ["On fonce !", "Plein gaz !", "C'est parti, les dingues !", "On y va en hurlant !"],
+    "ordre": ["On fonce dans le tas !", "Plein gaz !", "C'est parti, les dingues !", "On y va en hurlant !"],
     "attaque": ["On les grille !", "Ça va faire des étincelles !", "À la chaîne !", "Brûlez tout !"]
   },
   "priest": {

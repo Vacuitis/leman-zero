@@ -3,7 +3,16 @@ extends Node
 # Sons du jeu : une réserve de haut-parleurs réutilisés, le volume baisse avec la distance au centre de l'écran.
 
 const DOSSIER := "res://sons/"
-const NOMS := ["tir", "canon", "explosion", "impact", "choc", "charge", "laser", "pose", "clic", "retire", "tonnerre"]
+const NOMS := ["tir", "canon", "explosion", "impact", "choc", "charge", "laser", "pose", "clic", "retire", "tonnerre",
+	"a_pist", "a_can", "a_mis", "a_pla", "a_rail", "a_las", "a_volt", "a_arc", "a_bolt", "a_hack", "a_bat", "a_chain", "a_kat", "a_flam", "a_ham", "a_poste",
+	"evol", "capture", "alerte"]
+# répliques des unités : une voix par faction, 4 phrases par genre (choix, ordre, attaque), fichiers sons/voix/<faction>_<genre>_<n>.ogg
+const GENRES := ["choix", "ordre", "attaque"]
+var repliques := {}
+var parleur: AudioStreamPlayer
+var t_parle := -9.0
+var derniere := ""
+var voix_on := true
 var flux := {}
 var voix: Array = []
 var dernier := {}
@@ -22,11 +31,20 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		voix.append(p)
+	for f in ["crazy", "priest", "tough", "yakuza"]:
+		for g in GENRES:
+			var l: Array = []
+			for i in 4:
+				var ch := "%svoix/%s_%s_%d.ogg" % [DOSSIER, f, g, i + 1]
+				if ResourceLoader.exists(ch): l.append(load(ch))
+			repliques[f + "_" + g] = l
+	parleur = AudioStreamPlayer.new()
+	add_child(parleur)
 	musique = _boucle("musique", -15.0)
 	# ambiance : la pluie était presque inaudible (enregistrée très bas), remontée ; vent et bourdon de la ville en fond
-	pluie = _boucle("pluie", -9.0)
+	pluie = _boucle("pluie", -13.0)
 	vent = _boucle("vent", -19.0)
-	bourdon = _boucle("bourdon", -9.0)
+	bourdon = _boucle("bourdon", -15.0)
 
 func _process(dt: float) -> void:
 	if not actif or get_tree().paused: return
@@ -69,3 +87,22 @@ func joue(nom: String, ou = null, db := 0.0, ecart := 0.07, ton := 1.0) -> void:
 			p.pitch_scale = ton * randf_range(0.93, 1.07)
 			p.play()
 			return
+
+# Fait parler une unité de la faction `fac`. Une seule voix à la fois, pas deux fois la même phrase de suite,
+# et un silence minimal entre deux répliques pour ne pas lasser (plus long pour une simple sélection).
+func parle(fac: String, genre: String) -> void:
+	if not actif or not voix_on: return
+	var l: Array = repliques.get(fac + "_" + genre, [])
+	if l.is_empty(): return
+	var t := Time.get_ticks_msec() / 1000.0
+	if t - t_parle < (4.0 if genre == "choix" else 2.2): return
+	if parleur.playing and genre == "choix": return
+	var i := randi() % l.size()
+	var cle := "%s_%s_%d" % [fac, genre, i]
+	if cle == derniere: i = (i + 1) % l.size()
+	derniere = "%s_%s_%d" % [fac, genre, i]
+	t_parle = t
+	parleur.stream = l[i]
+	parleur.volume_db = -3.0
+	parleur.play()
+	if OS.has_environment("LZ_SHOT"): print("voix ", derniere)

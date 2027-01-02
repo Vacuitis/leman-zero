@@ -1056,12 +1056,12 @@ func _poste_evenement(q: Dictionary) -> void:
 			mieux.rotation.y = atan2(vers.x - mieux.global_position.x, vers.z - mieux.global_position.z) + PI / 2
 			bouche = mieux.global_position + Vector3(0, 1.5, 0)
 		rayon(bouche, vers, col.lerp(Color.WHITE, 0.4), 0.1)
-		sons.joue("laser", ici, -7.0, 0.07, 0.8)
+		sons.joue("a_poste", ici, -6.0, 0.12)
 		return
 	_poste_maj(q.i)
 	_onde_or(ici + Vector3(0, 0.4, 0), 5.0)
 	if q.k == "poste":
-		sons.joue("pose", ici, 0.0)
+		sons.joue("capture" if q.s == moi else "pose", ici if q.s != moi else null, -2.0)
 		if q.s == moi: hud.dit("Avant-poste pris ! Il te rapporte du lumen et surveille les environs.", true)
 		elif q.old == moi:
 			hud.dit("Tu as perdu un avant-poste !", true)
@@ -1107,7 +1107,7 @@ func _evol_vue(q: Dictionary) -> void:
 	if q.s == moi:
 		var quoi := {"caserne": "ton infanterie passe au niveau %d", "usine": "tes engins passent au niveau %d", "raffinerie": "le lumen rapporte plus (niveau %d)", "tourelle": "tes tourelles frappent plus fort (niveau %d)"}
 		hud.dit("%s niveau %d : %s" % [nom, q.l, quoi[q.t] % q.l], true)
-		sons.joue("charge")
+		sons.joue("evol")
 	elif q.t == "caserne" or q.t == "usine":
 		hud.dit("L'ennemi fait évoluer : %s niveau %d" % [nom, q.l])
 
@@ -1684,7 +1684,8 @@ func _evenement(q: Dictionary) -> void:
 		var w0: String = q.w
 		# une hauteur de son par arme, pour qu'on reconnaisse à l'oreille qui tire
 		var ton: float = {"can": 0.8, "mis": 1.25, "pla": 0.55, "rail": 0.6, "las": 1.0, "volt": 0.75, "bolt": 1.35, "arc": 1.6, "hack": 0.45, "bat": 0.8, "chain": 1.4, "kat": 1.8, "flam": 0.5, "ham": 0.55, "pist": 1.0}.get(w0, 1.0)
-		sons.joue("canon" if w0 in ["can", "mis", "pla"] else ("laser" if w0 in ["rail", "las", "volt", "bolt", "arc", "hack"] else ("choc" if w0 in ["bat", "chain", "kat", "flam", "ham"] else "tir")), de, -4.0, 0.07, ton)
+		if sons.flux.has("a_" + w0): sons.joue("a_" + w0, de, -5.0, 0.1)
+		else: sons.joue("canon" if w0 in ["can", "mis", "pla"] else ("laser" if w0 in ["rail", "las", "volt", "bolt", "arc", "hack"] else ("choc" if w0 in ["bat", "chain", "kat", "flam", "ham"] else "tir")), de, -4.0, 0.07, ton)
 		var w: String = q.w
 		var sol := monde.w(q.x2, q.y2, 0.25)
 		if w == "chain":      # chaîne électrifiée des Crazy
@@ -2040,6 +2041,7 @@ func _tape(pos: Vector2) -> void:
 		if P.s != moi and not sel.is_empty():
 			var ids1 := sel.duplicate()
 			ordre(func() -> void: S.order(moi, ids1, "amove", P.x, P.y + 3.4))
+			_parle("attaque")
 			marque(P.x, P.y, Sim.POSTE_R, Color(1, 0.2, 0.15), 1.0)
 			hud.dit("Assaut de l'avant-poste : tes unités doivent rester dans le cercle")
 			return
@@ -2073,6 +2075,7 @@ func _tape(pos: Vector2) -> void:
 						if get_viewport().get_visible_rect().has_point(e): sel.append(id)
 			else: sel = [f.id]
 			dernier_tap = {"id": f.id, "t": temps}
+			_parle("choix")
 		hud_sale = true
 		return
 	if not f.is_empty() and not sel.is_empty():
@@ -2082,6 +2085,7 @@ func _tape(pos: Vector2) -> void:
 			cible_sab = cid
 			ids.erase(_a_commando())
 		ordre(func() -> void: S.order(moi, ids, "attack", 0, 0, cid))
+		_parle("attaque")
 		marque(f.p1.x, f.p1.y, maxf(1.0, f.z * E * 0.7), Color(1, 0.2, 0.15), 0.7)
 		return
 	if not sel.is_empty():
@@ -2089,12 +2093,16 @@ func _tape(pos: Vector2) -> void:
 		var recolte: bool = S.crm[int(c.y) * N + int(c.x)] > 0
 		var k := "harvest" if recolte else ("amove" if assaut else "move")
 		ordre(func() -> void: S.order(moi, ids, k, c.x, c.y))
+		_parle("attaque" if k == "amove" else "ordre")
 		marque(c.x, c.y, 0.9, Color(0.3, 1.0, 0.5) if not assaut or recolte else Color(1.0, 0.75, 0.2), 0.6)
 		return
 	if selb != 0:
 		var b := selb
 		ordre(func() -> void: S.rally(moi, b, c.x, c.y))
 		marque(c.x, c.y, 0.8, Color(0.4, 0.7, 1.0), 0.8)
+
+func _parle(genre: String) -> void:
+	if sons != null: sons.parle(S.fac[moi], genre)
 
 func _zone_fin() -> void:
 	var r := Rect2(zone_a, zone_b - zone_a).abs()
@@ -2107,6 +2115,7 @@ func _zone_fin() -> void:
 			var p3: Vector3 = (f.n as Node3D).position
 			if cam.cam.is_position_behind(p3): continue
 			if r.has_point(cam.cam.unproject_position(p3)): sel.append(id)
+		if not sel.is_empty(): _parle("choix")
 	mode = ""
 	cam.bloque = false
 	zone_on = false
@@ -2262,6 +2271,7 @@ func action(k: String, arg = null) -> void:
 			for id in vus:
 				var f: Dictionary = vus[id]
 				if f.s == moi and not f.isb and f.t != "drone" and not f.mort and (avec or f.t != "explo"): sel.append(id)
+			if not sel.is_empty(): _parle("choix")
 			hud.dit("Armée et commando sélectionnés" if avec else "Armée sélectionnée (appuie encore pour ajouter le commando)")
 		"zone":
 			mode = "" if mode == "zone" else "zone"
