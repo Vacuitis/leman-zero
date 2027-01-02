@@ -20,7 +20,7 @@
   },
   "yakuza": {
     "style": "tueur discipliné, voix nette, froide, posée",
-    "choix": ["À tes ordres.", "Le clan écoute.", "Lame prête.", "J'attends."],
+    "choix": ["À tes ordres.", "Le clan écoute.", "La lame est prête.", "J'attends."],
     "ordre": ["Sans bruit.", "Tout de suite.", "Le clan avance.", "C'est entendu."],
     "attaque": ["Pour l'honneur.", "Une seule coupe.", "Ils ne verront rien.", "Le clan frappe."]
   }
