@@ -42,7 +42,8 @@ materials/extract_path=""
 _subresources={
 "nodes": {
 "PATH:Armature/Skeleton3D": {
-"retarget/bone_map": Resource("res://tiers/meshy/chaineur.os.tres")
+"retarget/bone_map": Resource("res://tiers/meshy/chaineur.os.tres"),
+"retarget/rest_fixer/fix_silhouette/enable": true
 }
 }
 }

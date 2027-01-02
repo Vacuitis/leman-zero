@@ -60,9 +60,13 @@ func _modele(nom: String, taille: float, en_hauteur: bool, pos: Vector3, cap := 
 	r.rotation.y = cap
 	if FileAccess.file_exists("res://tiers/meshy/" + nom + ".os.tres") or ResourceLoader.exists("res://tiers/meshy/" + nom + ".os.tres"):
 		var ap := Anims.equipe(m)
-		if ap.has_animation("Idle"):
+		if ap.has_animation("Idle") and not OS.has_environment("LZ_SANS_ANIM"):
 			ap.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR
 			ap.play("Idle")
+			var essai := OS.get_environment("LZ_ANIM")      # essai : voir une autre animation à l'accueil
+			if essai != "" and ap.has_animation(essai):
+				ap.get_animation(essai).loop_mode = Animation.LOOP_LINEAR
+				ap.play(essai)
 			ap.seek(randf() * 2.0)
 	return r
 
