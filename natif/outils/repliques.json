@@ -1,0 +1,27 @@
+{
+  "note": "Répliques des unités, à fabriquer par ElevenLabs (une voix par faction). Fichiers visés : natif/sons/voix/<faction>_<genre>_<n>.ogg",
+  "crazy": {
+    "style": "motard déjanté, voix rauque et rieuse, rapide",
+    "choix": ["Ouais, chef ?", "Ça va chauffer !", "Le gang écoute.", "Moteur chaud !"],
+    "ordre": ["On fonce !", "Plein gaz !", "C'est parti, les dingues !", "On y va en hurlant !"],
+    "attaque": ["On les grille !", "Ça va faire des étincelles !", "À la chaîne !", "Brûlez tout !"]
+  },
+  "priest": {
+    "style": "prêtre technologique, voix grave, calme, un peu métallique, lente",
+    "choix": ["Le réseau t'écoute.", "Parle, nous veillons.", "Que la lumière guide.", "Nous sommes prêts."],
+    "ordre": ["Ainsi soit-il.", "Le chemin est tracé.", "Nous avançons.", "Par la lumière."],
+    "attaque": ["Purifiez-les.", "Le jugement tombe.", "Que le feu bleu les prenne.", "Nul n'échappe au réseau."]
+  },
+  "tough": {
+    "style": "colosse bourru, voix très grave, phrases courtes, lente",
+    "choix": ["Ouais.", "Quoi ?", "Prêt à cogner.", "J'écoute, patron."],
+    "ordre": ["On bouge.", "Compris.", "J'y vais.", "En route, les gars."],
+    "attaque": ["On cogne !", "Je vais le casser.", "À la batte !", "Ça va faire mal."]
+  },
+  "yakuza": {
+    "style": "tueur discipliné, voix nette, froide, posée",
+    "choix": ["À tes ordres.", "Le clan écoute.", "Lame prête.", "J'attends."],
+    "ordre": ["Sans bruit.", "Tout de suite.", "Le clan avance.", "C'est entendu."],
+    "attaque": ["Pour l'honneur.", "Une seule coupe.", "Ils ne verront rien.", "Le clan frappe."]
+  }
+}
