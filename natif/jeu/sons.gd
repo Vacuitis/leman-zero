@@ -13,6 +13,10 @@ var parleur: AudioStreamPlayer
 var t_parle := -9.0
 var derniere := ""
 var voix_on := true
+# musiques : la principale, celle du tour par tour, celle d'un avant-poste assailli ; une seule s'entend, fondu entre elles
+var musiques := {}
+var ambiance := "musique"
+var t_assaut := 0.0
 var flux := {}
 var voix: Array = []
 var dernier := {}
@@ -41,12 +45,30 @@ func _ready() -> void:
 	parleur = AudioStreamPlayer.new()
 	add_child(parleur)
 	musique = _boucle("musique", -15.0)
+	musiques["musique"] = musique
+	for n in ["m_tactique", "m_assaut"]:
+		if ResourceLoader.exists(DOSSIER + n + ".ogg"):
+			musiques[n] = _boucle(n, -60.0)
+			(musiques[n] as AudioStreamPlayer).stream_paused = true
 	# ambiance : la pluie était presque inaudible (enregistrée très bas), remontée ; vent et bourdon de la ville en fond
 	pluie = _boucle("pluie", -13.0)
 	vent = _boucle("vent", -19.0)
 	bourdon = _boucle("bourdon", -15.0)
 
 func _process(dt: float) -> void:
+	# fondu des musiques (même en pause, pour le tour par tour)
+	if actif:
+		for n in musiques:
+			var p: AudioStreamPlayer = musiques[n]
+			var but := -15.0 if n == ambiance else -60.0
+			if n == ambiance and p.stream_paused:
+				p.stream_paused = false
+				if n != "musique": p.seek(0.0)
+			p.volume_db = move_toward(p.volume_db, but, dt * (40.0 if but > p.volume_db else 22.0))
+			if n != ambiance and p.volume_db <= -59.0 and not p.stream_paused: p.stream_paused = true
+	if t_assaut > 0.0:
+		t_assaut -= dt
+		if t_assaut <= 0.0 and ambiance == "m_assaut": ambiance = "musique"
 	if not actif or get_tree().paused: return
 	t_tonnerre -= dt
 	if t_tonnerre <= 0.0:
@@ -65,7 +87,7 @@ func _boucle(nom: String, db: float) -> AudioStreamPlayer:
 
 func regle(oui: bool) -> void:
 	actif = oui
-	musique.stream_paused = not oui
+	for n in musiques: (musiques[n] as AudioStreamPlayer).stream_paused = not oui or n != ambiance
 	pluie.stream_paused = not oui
 	vent.stream_paused = not oui
 	bourdon.stream_paused = not oui
@@ -106,3 +128,13 @@ func parle(fac: String, genre: String) -> void:
 	parleur.volume_db = -3.0
 	parleur.play()
 	if OS.has_environment("LZ_SHOT"): print("voix ", derniere)
+
+# Change de musique : "musique", "m_tactique" ou "m_assaut".
+func joue_musique(nom: String) -> void:
+	if musiques.has(nom): ambiance = nom
+
+# Un avant-poste du joueur tire, ou le joueur en assaille un : musique d'assaut tant que ça dure (12 s après le dernier tir).
+func assaut() -> void:
+	if ambiance == "m_tactique" or not musiques.has("m_assaut"): return
+	ambiance = "m_assaut"
+	t_assaut = 12.0

@@ -1057,6 +1057,8 @@ func _poste_evenement(q: Dictionary) -> void:
 			bouche = mieux.global_position + Vector3(0, 1.5, 0)
 		rayon(bouche, vers, col.lerp(Color.WHITE, 0.4), 0.1)
 		sons.joue("a_poste", ici, -6.0, 0.12)
+		var cible = vus.get(q.id)
+		if P.s == moi or (cible != null and cible.s == moi): sons.assaut()
 		return
 	_poste_maj(q.i)
 	_onde_or(ici + Vector3(0, 0.4, 0), 5.0)
@@ -1348,6 +1350,7 @@ func _ouvre_duel() -> void:
 	tactique.partie = self
 	tactique.combat = Tac.depuis(gr, S.tick + S.graine, -1.0, [Sim.FACTIONS[S.fac[moi]].troops[0], Sim.FACTIONS[S.fac[moi]].troops[1]])
 	add_child(tactique)
+	sons.joue_musique("m_tactique")
 	hud.racine.visible = false
 	cam.bloque = true
 	sel = []
@@ -1358,6 +1361,7 @@ func duel_termine(gagne: bool, morts: Array) -> void:
 	S.duel_fin(gagne, morts)
 	tactique.queue_free()
 	tactique = null
+	sons.joue_musique("musique")
 	cam.cam.make_current()
 	cam.bloque = false
 	hud.racine.visible = true
